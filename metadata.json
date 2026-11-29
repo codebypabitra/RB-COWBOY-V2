@@ -1,0 +1,6 @@
+{
+  "name": "ROBOMANIA 2K27",
+  "description": "ROBOMANIA 2K27 — Annual technical and robotics club fest at Parala Maharaja Engineering College (PMEC), Berhampur, Odisha.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
