@@ -1,19 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { ArrowRight, Expand, ShieldCheck, X } from 'lucide-react';
+import { motion, MotionConfig } from 'motion/react';
+import { ArrowRight, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
-import { getLenisInstance } from '../components/LenisScroll';
 import { ASSETS } from '../lib/assets';
 import { handleImgErrorRetry } from '../lib/assetLoader';
+import {
+  EVENT_COLORS,
+  ROBOMANIA_EVENTS,
+  RobomaniaEvent,
+} from '../lib/eventsData';
 
-const CYAN = '#55FFFF';
-const GREEN = '#55FF55';
-const GOLD = '#FFAA00';
-const RED = '#FF5555';
-const PURPLE = '#C77DFF';
+const { CYAN, GREEN, GOLD, RED, PURPLE } = EVENT_COLORS;
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const CARD_VARIANTS = {
@@ -30,114 +29,6 @@ const PARTICLES = Array.from({ length: 24 }, (_, idx) => ({
   sway: ((idx % 5) - 2) * 16,
   color: PARTICLE_COLORS[idx % PARTICLE_COLORS.length],
 }));
-
-interface RobomaniaEvent {
-  id: 'robo-race' | 'line-follower' | 'robo-sumo' | 'innovation-challenge';
-  number: string;
-  title: string;
-  category: string;
-  subtitle: string;
-  thumbnail: string;
-  accent: string;
-  specs: string[];
-  description: string;
-  bullets: string[];
-  arenaFormat: string;
-  botLimit: string;
-  powerLimit: string;
-  scoringNote: string;
-}
-
-const ROBOMANIA_EVENTS: RobomaniaEvent[] = [
-  {
-    id: 'robo-race',
-    number: 'Event 01',
-    title: 'ROBO RACE',
-    category: 'Speed & Terrain Arena',
-    subtitle: 'High-Speed Obstacle & All-Terrain Racing',
-    thumbnail: ASSETS.eventRoboRace,
-    accent: GOLD,
-    specs: ['Wired / Wireless', 'Max 30 x 30 cm', '24V DC Cap', 'Timed Heats'],
-    description:
-      'Build and pilot an agile all-terrain racing robot engineered to clear speed ramps, sharp chicanes, sand pits, bridges, and bump gates in the shortest lap time.',
-    bullets: [
-      'Max bot footprint 30 cm x 30 cm with high-grip wheels or tracked drive',
-      'Wired (min 3 m slack) or RF/Bluetooth wireless manual control allowed',
-      'Time penalties apply for boundary touches, skipped obstacles, or hand resets',
-      'Top qualifying squads race head-to-head in the grand finale gauntlet',
-    ],
-    arenaFormat: 'Multi-obstacle speed circuit with elevation ramps, narrow bridges, and sharp bends.',
-    botLimit: 'Up to 30 x 30 x 30 cm · Max weight 5 kg',
-    powerLimit: 'Up to 24V DC onboard LiPo / SLA battery',
-    scoringNote: 'Ranked on net completion time plus obstacle checkpoints cleared minus penalty seconds.',
-  },
-  {
-    id: 'line-follower',
-    number: 'Event 02',
-    title: 'LINE FOLLOWER',
-    category: 'Autonomous Robotics',
-    subtitle: 'PID Pathfinding & Intersection Solver',
-    thumbnail: ASSETS.eventLineFollower,
-    accent: GREEN,
-    specs: ['100% Autonomous', 'IR / Optical Array', '25-30 mm Track', 'Dry Run + Sprint'],
-    description:
-      'Program a self-contained autonomous robot that reads contrasting path lines, decodes acute turns, T-junctions, and grid gaps at peak velocity with zero manual input.',
-    bullets: [
-      'Purely autonomous control using Arduino, STM32, ESP32, or Raspberry Pi',
-      'PID-tuned multi-channel IR or camera sensor array for smooth high-speed turns',
-      'Navigates 90-degree bends, cross-overs, dashed gaps, and finish zones',
-      'Includes calibration dry run followed by official timed championship sprint',
-    ],
-    arenaFormat: '25-30 mm black path on white surface (and inverted segments) with checkpoints.',
-    botLimit: 'Up to 25 x 25 x 25 cm · Fully untethered autonomous chassis',
-    powerLimit: 'Onboard DC battery pack up to 16.8V / 24V DC cap',
-    scoringNote: 'Fastest flawless completion with zero manual intervention and maximum checkpoints hit.',
-  },
-  {
-    id: 'robo-sumo',
-    number: 'Event 03',
-    title: 'ROBO SUMO',
-    category: 'Dohyo Combat Duel',
-    subtitle: 'Head-to-Head Ring Pushout Battle',
-    thumbnail: ASSETS.eventRoboSumo,
-    accent: RED,
-    specs: ['Circular Dohyo', 'Wedge / Pusher Chassis', 'Kill-Switch Mandatory', 'Best of 3'],
-    description:
-      'Engineer a high-torque sumobot built for traction, front-wedge leverage, and tactical control to push rivals outside the raised circular Dohyo ring before time runs out.',
-    bullets: [
-      'High-traction rubber tires and low ground-clearance front scoop/wedge',
-      'Zero destructive flame, liquid, magnetic, or entanglement hazards permitted',
-      'Mandatory master power cut-off switch verified at PMEC pit scrutiny',
-      'Head-to-head 2-minute bouts across knockout rounds until champion crowned',
-    ],
-    arenaFormat: 'Flat circular steel/wood Dohyo ring with high-contrast boundary border.',
-    botLimit: 'Weight class bracket (up to 5 kg) · Fits inside starting zone cube',
-    powerLimit: 'Max 24V DC · Insulated wiring & accessible emergency kill-switch',
-    scoringNote: 'First bot touching outside the Dohyo ring loses the bout; best of 3 rounds advances.',
-  },
-  {
-    id: 'innovation-challenge',
-    number: 'Event 04',
-    title: 'THE INNOVATION CHALLENGE',
-    category: 'Hardware & Tech Showcase',
-    subtitle: 'Working Prototype, IoT & Engineering Expo',
-    thumbnail: ASSETS.eventInnovationChallenge,
-    accent: CYAN,
-    specs: ['Working Prototype', 'Hardware + Code', 'Live Telemetry Demo', 'Jury Pitch'],
-    description:
-      'Design and demonstrate a practical hardware, robotics, embedded IoT, or full-stack engineering solution tackling challenges in automation, safety, energy, or campus tech.',
-    bullets: [
-      'Bring a live functioning prototype combining hardware circuitry and software',
-      'Open domain across smart agriculture, disaster tech, clean energy & assistive bots',
-      'Direct bench power supply & Wi-Fi provided at PMEC exhibition tables',
-      'Evaluated on real problem impact, hardware reliability, and live jury Q&A',
-    ],
-    arenaFormat: 'Dedicated PMEC Innovation Bay booth with live demo table & jury walkthroughs.',
-    botLimit: 'Benchtop or portable prototype + optional architecture deck / dashboard',
-    powerLimit: '230V AC pit bench socket or safe regulated DC battery supply',
-    scoringNote: 'Scored on novelty, working reliability under live inspection, feasibility, and clarity.',
-  },
-];
 
 const ARENA_SPECS = [
   {
@@ -318,38 +209,12 @@ const EVENTS_CSS = `
 
 export default function ProblemStatement() {
   const [selectedFilter, setSelectedFilter] = useState<'all' | RobomaniaEvent['id']>('all');
-  const [activeModalEvent, setActiveModalEvent] = useState<RobomaniaEvent | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [checks, setChecks] = useState<{ bot: boolean; code: boolean; team: boolean }>({
     bot: false,
     code: false,
     team: false,
   });
-  const modalScrollRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!activeModalEvent) return;
-    if (modalScrollRef.current) {
-      modalScrollRef.current.scrollTop = 0;
-    }
-    const lenis = getLenisInstance();
-    lenis?.stop?.();
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveModalEvent(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      lenis?.start?.();
-    };
-  }, [activeModalEvent]);
 
   const visibleEvents =
     selectedFilter === 'all' ? ROBOMANIA_EVENTS : ROBOMANIA_EVENTS.filter((ev) => ev.id === selectedFilter);
@@ -454,12 +319,11 @@ export default function ProblemStatement() {
                     <div className="ev-card-bar" style={{ background: ev.accent }} />
 
                     <div>
-                      {/* Clickable Full-Bleed Event Thumbnail */}
-                      <button
-                        type="button"
-                        onClick={() => setActiveModalEvent(ev)}
-                        aria-label={`Inspect ${ev.title} arena brief and rules`}
-                        className="ev-thumb-frame relative block w-full cursor-pointer overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55FFFF]"
+                      {/* Clickable Full-Bleed Event Thumbnail -> Full Event Detail Page */}
+                      <Link
+                        to={`/events/${ev.slug}`}
+                        aria-label={`Open full details for ${ev.title}`}
+                        className="ev-thumb-frame relative block w-full overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55FFFF]"
                       >
                         <div className="relative aspect-square w-full overflow-hidden bg-[#160e08]">
                           {!imgBroken ? (
@@ -494,11 +358,11 @@ export default function ProblemStatement() {
                             className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/65 to-transparent"
                           />
                           <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 border-2 border-black bg-[#21150d]/90 px-2.5 py-1.5 font-['Press_Start_2P',monospace] text-[9px] text-white shadow-[2px_2px_0_#000] transition-colors group-hover:border-[#f6bd58] group-hover:text-[#f6bd58]">
-                            <Expand className="h-3 w-3" />
-                            <span>Inspect</span>
+                            <span>Full Details</span>
+                            <ArrowRight className="h-3 w-3" />
                           </span>
                         </div>
-                      </button>
+                      </Link>
 
                       {/* Unboxed Metadata Kicker & Title */}
                       <div className="mt-5">
@@ -511,7 +375,12 @@ export default function ProblemStatement() {
                         </div>
 
                         <h2 className="mt-2.5 font-['Press_Start_2P',monospace] text-lg leading-snug text-white [text-shadow:2px_2px_0_#000] sm:text-xl">
-                          {ev.title}
+                          <Link
+                            to={`/events/${ev.slug}`}
+                            className="transition-colors hover:text-[#f6bd58]"
+                          >
+                            {ev.title}
+                          </Link>
                         </h2>
                         <p className="mt-1 text-lg text-[#cbd5e1]">{ev.subtitle}</p>
 
@@ -530,7 +399,43 @@ export default function ProblemStatement() {
                         </p>
                       </div>
 
-                      <div className="ev-inner-panel mt-4 p-4">
+                      {/* Venue & 2 Event Coordinators */}
+                      <div className="ev-inner-panel mt-4 space-y-3 p-4">
+                        <div className="flex items-start gap-2.5">
+                          <MapPin className="mt-1 h-4 w-4 shrink-0 text-[#f6bd58]" />
+                          <div className="min-w-0">
+                            <span className="block font-['Press_Start_2P',monospace] text-[8px] uppercase text-[#f6bd58]">
+                              Venue
+                            </span>
+                            <p className="mt-0.5 text-lg leading-snug text-[#f3e6d3]">{ev.venue}</p>
+                          </div>
+                        </div>
+
+                        <div className="border-t border-white/10 pt-2.5">
+                          <span className="mb-1.5 flex items-center gap-1.5 font-['Press_Start_2P',monospace] text-[8px] uppercase text-[#55FF55]">
+                            <Phone className="h-3 w-3" />
+                            <span>Event Coordinators</span>
+                          </span>
+                          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                            {ev.coordinators.map((coord) => (
+                              <div
+                                key={coord.phone}
+                                className="flex flex-col text-base leading-tight text-[#e6d9c8]"
+                              >
+                                <span className="text-white">{coord.name}</span>
+                                <a
+                                  href={`tel:+91${coord.phone}`}
+                                  className="text-[#f6bd58] hover:underline"
+                                >
+                                  {coord.displayPhone}
+                                </a>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="ev-inner-panel mt-3 p-4">
                         <ul className="ev-checklist text-lg text-[#d4dde7]">
                           {ev.bullets.map((line) => (
                             <li key={line}>{line}</li>
@@ -542,19 +447,18 @@ export default function ProblemStatement() {
                     {/* Action Row */}
                     <div className="mt-5 flex flex-wrap items-center gap-3 pt-1">
                       <Link
-                        to="/register"
+                        to={`/register/${ev.slug}`}
                         className="ww-btn ww-btn-green ev-mc-btn flex-1"
                       >
-                        <span>Register Squad</span>
+                        <span>Register</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => setActiveModalEvent(ev)}
+                      <Link
+                        to={`/events/${ev.slug}`}
                         className="ww-btn ww-btn-wood ev-mc-btn"
                       >
-                        <span>Arena Rules</span>
-                      </button>
+                        <span>Event Details</span>
+                      </Link>
                     </div>
                   </motion.article>
                 );
@@ -746,177 +650,6 @@ export default function ProblemStatement() {
             </motion.article>
           </div>
         </main>
-
-        {/* Interactive Event Briefing Modal (Portaled for unrestricted viewport scroll & stacking) */}
-        {typeof document !== 'undefined' &&
-          createPortal(
-            <div className="ev-modal-portal text-white">
-              <AnimatePresence>
-                {activeModalEvent && (
-                  <motion.div
-                    data-lenis-prevent="true"
-                    onWheel={(e) => e.stopPropagation()}
-                    onTouchMove={(e) => e.stopPropagation()}
-                    className="fixed inset-0 z-[220] flex items-center justify-center overflow-hidden bg-black/85 p-3 backdrop-blur-xs sm:p-6"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onClick={() => setActiveModalEvent(null)}
-                  >
-                    <motion.div
-                      role="dialog"
-                      aria-modal="true"
-                      aria-labelledby="event-modal-title"
-                      className="ev-card relative flex w-full max-w-4xl flex-col overflow-hidden"
-                      style={{ maxHeight: '90dvh' }}
-                      initial={{ opacity: 0, scale: 0.96, y: 12 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.96, y: 12 }}
-                      transition={{ duration: 0.2 }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="ev-card-bar" style={{ background: activeModalEvent.accent }} />
-
-                      <div className="flex shrink-0 items-start justify-between gap-4 border-b-2 border-black/50 px-5 pt-6 pb-4 sm:px-7">
-                        <div className="min-w-0">
-                          <span
-                            className="font-['Press_Start_2P',monospace] text-[10px] uppercase"
-                            style={{ color: activeModalEvent.accent }}
-                          >
-                            {activeModalEvent.number} · {activeModalEvent.category}
-                          </span>
-                          <h2
-                            id="event-modal-title"
-                            className="mt-2 font-['Press_Start_2P',monospace] text-base leading-snug text-white [text-shadow:2px_2px_0_#000] sm:text-2xl"
-                          >
-                            {activeModalEvent.title}
-                          </h2>
-                          <p className="mt-1 text-lg text-[#cbd5e1]">{activeModalEvent.subtitle}</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveModalEvent(null)}
-                          aria-label="Close event details"
-                          className="ww-btn ww-btn-red ww-btn-compact grid h-10 w-10 shrink-0 place-items-center p-0"
-                        >
-                          <X className="h-5 w-5" />
-                        </button>
-                      </div>
-
-                      <div
-                        ref={modalScrollRef}
-                        tabIndex={0}
-                        data-lenis-prevent="true"
-                        onWheel={(e) => e.stopPropagation()}
-                        onTouchMove={(e) => e.stopPropagation()}
-                        style={{ maxHeight: 'calc(90dvh - 13rem)', touchAction: 'pan-y' }}
-                        className="ev-modal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 focus:outline-none sm:p-7"
-                      >
-                        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-12">
-                          <div className="md:col-span-5">
-                            <div className="ev-thumb-frame mx-auto aspect-square w-full max-w-[280px] overflow-hidden md:max-w-none">
-                              <img
-                                src={activeModalEvent.thumbnail}
-                                alt={activeModalEvent.title}
-                                loading="eager"
-                                decoding="async"
-                                referrerPolicy="no-referrer"
-                                onError={(e) => handleImgErrorRetry(e)}
-                                className="h-full w-full object-cover"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="space-y-4 md:col-span-7">
-                            <div className="ev-inner-panel p-4">
-                              <span
-                                className="block font-['Press_Start_2P',monospace] text-[9px] uppercase tracking-wider"
-                                style={{ color: activeModalEvent.accent }}
-                              >
-                                Arena Overview
-                              </span>
-                              <p className="mt-2 text-xl leading-relaxed text-[#f0f6fc]">
-                                {activeModalEvent.description}
-                              </p>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                              <div className="ev-inner-panel p-3">
-                                <span className="block font-['Press_Start_2P',monospace] text-[9px] text-[#FFAA00]">
-                                  ARENA FORMAT
-                                </span>
-                                <p className="mt-1.5 text-lg leading-snug text-[#dbe5ef]">
-                                  {activeModalEvent.arenaFormat}
-                                </p>
-                              </div>
-                              <div className="ev-inner-panel p-3">
-                                <span className="block font-['Press_Start_2P',monospace] text-[9px] text-[#55FFFF]">
-                                  SIZE &amp; WEIGHT
-                                </span>
-                                <p className="mt-1.5 text-lg leading-snug text-[#dbe5ef]">
-                                  {activeModalEvent.botLimit}
-                                </p>
-                              </div>
-                              <div className="ev-inner-panel p-3">
-                                <span className="block font-['Press_Start_2P',monospace] text-[9px] text-[#FF5555]">
-                                  POWER SUPPLY
-                                </span>
-                                <p className="mt-1.5 text-lg leading-snug text-[#dbe5ef]">
-                                  {activeModalEvent.powerLimit}
-                                </p>
-                              </div>
-                              <div className="ev-inner-panel p-3">
-                                <span className="block font-['Press_Start_2P',monospace] text-[9px] text-[#55FF55]">
-                                  WIN CONDITION
-                                </span>
-                                <p className="mt-1.5 text-lg leading-snug text-[#dbe5ef]">
-                                  {activeModalEvent.scoringNote}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div
-                              className="ev-inner-panel p-4"
-                              style={{ '--accent': activeModalEvent.accent } as React.CSSProperties}
-                            >
-                              <span className="mb-2.5 block font-['Press_Start_2P',monospace] text-[9px] uppercase tracking-wider text-[#55FFFF]">
-                                Official Arena Rules
-                              </span>
-                              <ul className="ev-checklist text-lg text-[#e2eaf2]">
-                                {activeModalEvent.bullets.map((b) => (
-                                  <li key={b}>{b}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t-2 border-black/60 bg-[#21150d] px-5 py-3.5 sm:px-7">
-                        <Link
-                          to="/register"
-                          onClick={() => setActiveModalEvent(null)}
-                          className="ww-btn ww-btn-green ev-mc-btn flex-1 sm:flex-initial"
-                        >
-                          <span className="sm:hidden">Register Squad</span>
-                          <span className="hidden sm:inline">Register for {activeModalEvent.title}</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => setActiveModalEvent(null)}
-                          className="ww-btn ww-btn-wood ev-mc-btn"
-                        >
-                          Close
-                        </button>
-                      </div>
-                    </motion.div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>,
-            document.body
-          )}
 
         <Footer />
       </div>

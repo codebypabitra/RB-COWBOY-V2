@@ -349,11 +349,6 @@ export default function PerksPrizes() {
                     duration={2.5}
                     className="mt-4 font-['Press_Start_2P'] text-3xl text-amber-900 md:text-5xl"
                   />
-                  <div
-                    className={`${FONT_BODY} ${TYPE_SIZES.label} mt-2 uppercase tracking-widest text-[#5c371a] [text-shadow:1px_1px_0_rgba(255,245,215,0.85)] [text-wrap:balance]`}
-                  >
-                    [ 100% refundable ]
-                  </div>
                 </div>
 
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2.5 sm:gap-3.5">

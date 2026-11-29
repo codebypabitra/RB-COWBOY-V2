@@ -1,12 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { ArrowRight, Code2, Copy, Expand, ExternalLink, Github, Linkedin, Mail, X } from 'lucide-react';
+import { motion, MotionConfig } from 'motion/react';
+import { ArrowRight, Code2, Github, Instagram, Linkedin, Mail } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
-import { getLenisInstance } from '../components/LenisScroll';
-import { useToast } from '../components/ToastProvider';
 import { ASSETS } from '../lib/assets';
 import { handleImgErrorRetry } from '../lib/assetLoader';
 
@@ -19,17 +16,11 @@ interface WebDevMember {
   name: string;
   role: string;
   branch: string;
-  handle: string;
-  email: string;
   githubUrl: string;
   linkedinUrl: string;
+  instagramUrl: string;
   avatar: string;
   accent: string;
-  stack: string[];
-  summary: string;
-  highlights: string[];
-  ownedModules: string;
-  favoriteBiome: string;
 }
 
 const WEBDEV_MEMBERS: WebDevMember[] = [
@@ -40,22 +31,11 @@ const WEBDEV_MEMBERS: WebDevMember[] = [
     name: 'Subham Rout',
     role: 'Lead Full-Stack Architect',
     branch: 'B.Tech CSE · Final Year',
-    handle: '@subham-dev',
-    email: 'robomania@pmec.ac.in',
     githubUrl: 'https://github.com/',
     linkedinUrl: 'https://www.linkedin.com/school/parala-maharaja-engineering-college/',
+    instagramUrl: 'https://www.instagram.com/robostreaks_pmec/',
     avatar: ASSETS.devLeadArchitect,
     accent: '#55FF55',
-    stack: ['React 19', 'TypeScript', 'Apps Script', 'REST APIs'],
-    summary:
-      'Engineered the core ROBOMANIA 2K27 web architecture, squad onboarding flows, and real-time Google Sheets & Drive verification pipeline.',
-    highlights: [
-      'Designed end-to-end team registration, login session tokens & password reset workflows',
-      'Built admin verification workbench with instant CSV export and payment proof preview',
-      'Coordinated deployment routing, state persistence, and error-resilient API handling',
-    ],
-    ownedModules: 'App Architecture · Team Registration · Admin & Dashboard APIs',
-    favoriteBiome: 'Emerald Overworld Hub',
   },
   {
     id: 'ananya-sahoo',
@@ -64,22 +44,11 @@ const WEBDEV_MEMBERS: WebDevMember[] = [
     name: 'Ananya Sahoo',
     role: 'Frontend & Motion Engineer',
     branch: 'B.Tech CSE · 3rd Year',
-    handle: '@ananya-ui',
-    email: 'robomania@pmec.ac.in',
     githubUrl: 'https://github.com/',
     linkedinUrl: 'https://www.linkedin.com/school/parala-maharaja-engineering-college/',
+    instagramUrl: 'https://www.instagram.com/robostreaks_pmec/',
     avatar: ASSETS.devFrontendBuilder,
     accent: '#55FFFF',
-    stack: ['React', 'Tailwind v4', 'Framer Motion', 'Lenis'],
-    summary:
-      'Built the smooth scroll parallax world, interactive hanging wooden sign navbar, rulebook page-flipper, and responsive biome transitions.',
-    highlights: [
-      'Implemented frame-synced hero scroll canvas and animated schedule minecart timeline',
-      'Crafted accessible modal portals, global retro toast notifications, and FAQ drawer',
-      'Optimized mobile touch scrolling and GPU-composited hover animations across routes',
-    ],
-    ownedModules: 'Scroll Hero Canvas · Interactive Rulebook · Retro Toast System',
-    favoriteBiome: 'Amethyst Geode Chamber',
   },
   {
     id: 'bibek-panda',
@@ -88,22 +57,11 @@ const WEBDEV_MEMBERS: WebDevMember[] = [
     name: 'Bibek Panda',
     role: 'Backend & Cloud Engineer',
     branch: 'B.Tech ETC · 3rd Year',
-    handle: '@bibek-cloud',
-    email: 'robomania@pmec.ac.in',
     githubUrl: 'https://github.com/',
     linkedinUrl: 'https://www.linkedin.com/school/parala-maharaja-engineering-college/',
+    instagramUrl: 'https://www.instagram.com/robostreaks_pmec/',
     avatar: ASSETS.devBackendEngineer,
     accent: '#FFAA00',
-    stack: ['Google Apps Script', 'Sheets DB', 'Drive API', 'Node.js'],
-    summary:
-      'Architected the serverless data layer handling team rosters, payment screenshot uploads, contact inquiries, and automated spreadsheet syncing.',
-    highlights: [
-      'Configured automated schema validation and inquiry logging into Google Sheets',
-      'Built secure Drive screenshot upload pipeline with file size & MIME verification',
-      'Implemented team roster management for 2 to 5 squad members per event track',
-    ],
-    ownedModules: 'Apps Script Backend · Payment Proof Storage · Contact Inquiry Sync',
-    favoriteBiome: 'Redstone Furnace Vault',
   },
   {
     id: 'priyanka-dash',
@@ -112,22 +70,11 @@ const WEBDEV_MEMBERS: WebDevMember[] = [
     name: 'Priyanka Dash',
     role: 'UI & Voxel Craft Designer',
     branch: 'B.Tech CSE · 2nd Year',
-    handle: '@priyanka-px',
-    email: 'robomania@pmec.ac.in',
     githubUrl: 'https://github.com/',
     linkedinUrl: 'https://www.linkedin.com/school/parala-maharaja-engineering-college/',
+    instagramUrl: 'https://www.instagram.com/robostreaks_pmec/',
     avatar: ASSETS.devPixelDesigner,
     accent: '#C77DFF',
-    stack: ['Pixel Typography', 'Minecraft CSS', 'UI Systems', 'SVG Cursors'],
-    summary:
-      'Shaped the unified Minecraft visual language across parchment rulebooks, stone beveled cards, custom diamond/torch cursors, and event artwork.',
-    highlights: [
-      'Designed bespoke stone bevel tokens, parchment panels, and dual pixel cursors',
-      'Curated showcase layouts for the 4 official ROBOMANIA arenas and sponsor frames',
-      'Balanced WCAG legibility across Press Start 2P headlines and VT323 body text',
-    ],
-    ownedModules: 'Visual Design System · Event Arena Cards · Custom Pixel Cursors',
-    favoriteBiome: 'Cherry Blossom Sunset',
   },
 ];
 
@@ -272,46 +219,10 @@ const TEAM_CSS = `
 
 export default function WebDevTeam() {
   const [selectedTrack, setSelectedTrack] = useState<DevTrack>('all');
-  const [activeMember, setActiveMember] = useState<WebDevMember | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-  const modalScrollRef = useRef<HTMLDivElement | null>(null);
-  const { toast } = useToast();
-
-  useEffect(() => {
-    if (!activeMember) return;
-    if (modalScrollRef.current) {
-      modalScrollRef.current.scrollTop = 0;
-    }
-    const lenis = getLenisInstance();
-    lenis?.stop?.();
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveMember(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      lenis?.start?.();
-    };
-  }, [activeMember]);
 
   const visibleMembers =
     selectedTrack === 'all' ? WEBDEV_MEMBERS : WEBDEV_MEMBERS.filter((m) => m.track === selectedTrack);
-
-  const handleCopyEmail = async (member: WebDevMember) => {
-    try {
-      await navigator.clipboard.writeText(member.email);
-      toast.success(`${member.name} contact email (${member.email}) copied!`, 'EMAIL COPIED');
-    } catch {
-      toast.error('Clipboard permission blocked. Use the contact form instead.', 'COPY FAILED');
-    }
-  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -404,12 +315,7 @@ export default function WebDevTeam() {
                     <div className="wd-card-bar" style={{ background: member.accent }} />
 
                     <div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveMember(member)}
-                        aria-label={`Inspect ${member.name} build profile`}
-                        className="wd-thumb-frame relative block w-full cursor-pointer overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55FF55]"
-                      >
+                      <div className="wd-thumb-frame relative block w-full overflow-hidden text-left">
                         <div className="relative aspect-square w-full overflow-hidden bg-[#160e08]">
                           {!imgBroken ? (
                             <img
@@ -435,16 +341,12 @@ export default function WebDevTeam() {
                           )}
                           <div
                             aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/65 to-transparent"
+                            className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/60 to-transparent"
                           />
-                          <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 border-2 border-black bg-[#21150d]/90 px-2.5 py-1.5 font-['Press_Start_2P',monospace] text-[9px] text-white shadow-[2px_2px_0_#000] transition-colors group-hover:border-[#f6bd58] group-hover:text-[#f6bd58]">
-                            <Expand className="h-3 w-3" />
-                            <span>Inspect</span>
-                          </span>
                         </div>
-                      </button>
+                      </div>
 
-                      {/* Unboxed Metadata & Identity */}
+                      {/* Identity */}
                       <div className="mt-5">
                         <div className="flex flex-wrap items-center gap-2 font-['Press_Start_2P',monospace] text-[10px] uppercase tracking-wider">
                           <span style={{ color: member.accent }}>{member.slot}</span>
@@ -458,58 +360,40 @@ export default function WebDevTeam() {
                           {member.name}
                         </h2>
                         <p className="mt-1 text-lg text-[#cbd5e1]">{member.role}</p>
-
-                        {/* Unboxed Tech Stack Strip */}
-                        <p className="mt-3 border-y border-white/15 py-2 text-base tracking-wide text-[#94a3b8]">
-                          {member.stack.map((tech, i) => (
-                            <React.Fragment key={tech}>
-                              {i > 0 && (
-                                <span className="mx-2 text-slate-600" aria-hidden="true">
-                                  ·
-                                </span>
-                              )}
-                              <span className="text-[#e2e8f0]">{tech}</span>
-                            </React.Fragment>
-                          ))}
-                        </p>
-                      </div>
-
-                      <div className="wd-inner-panel mt-4 p-4">
-                        <ul className="wd-checklist text-lg text-[#d4dde7]">
-                          {member.highlights.map((line) => (
-                            <li key={line}>{line}</li>
-                          ))}
-                        </ul>
                       </div>
                     </div>
 
-                    {/* Action Row */}
-                    <div className="mt-5 flex flex-wrap items-center gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setActiveMember(member)}
-                        className="ww-btn ww-btn-green wd-mc-btn flex-1"
-                      >
-                        <span>View Profile</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyEmail(member)}
-                        aria-label={`Copy contact email for ${member.name}`}
-                        className="ww-btn ww-btn-wood wd-mc-btn"
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Email</span>
-                      </button>
+                    {/* Social Links Row: GitHub, LinkedIn, Instagram */}
+                    <div className="mt-5 grid grid-cols-3 gap-2.5 pt-1">
                       <a
                         href={member.githubUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`${member.name} GitHub profile`}
-                        className="ww-btn ww-btn-iron ww-btn-compact wd-mc-btn px-3"
+                        className="ww-btn ww-btn-iron wd-mc-btn !px-2.5"
                       >
-                        <Github className="h-4 w-4" />
+                        <Github className="h-4 w-4 shrink-0" />
+                        <span>GitHub</span>
+                      </a>
+                      <a
+                        href={member.linkedinUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${member.name} LinkedIn profile`}
+                        className="ww-btn ww-btn-blue wd-mc-btn !px-2.5"
+                      >
+                        <Linkedin className="h-4 w-4 shrink-0" />
+                        <span>LinkedIn</span>
+                      </a>
+                      <a
+                        href={member.instagramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${member.name} Instagram profile`}
+                        className="ww-btn ww-btn-gold wd-mc-btn !px-2.5"
+                      >
+                        <Instagram className="h-4 w-4 shrink-0" />
+                        <span>Instagram</span>
                       </a>
                     </div>
                   </motion.article>
@@ -579,183 +463,6 @@ export default function WebDevTeam() {
             </motion.article>
           </section>
         </main>
-
-        {/* Portaled Builder Profile Modal */}
-        {typeof document !== 'undefined' &&
-          createPortal(
-            <div className="wd-modal-portal text-white">
-              <AnimatePresence>
-                {activeMember && (
-                  <motion.div
-                    data-lenis-prevent="true"
-                    onWheel={(e) => e.stopPropagation()}
-                    onTouchMove={(e) => e.stopPropagation()}
-                    className="fixed inset-0 z-[220] flex items-center justify-center overflow-hidden bg-black/85 p-3 backdrop-blur-xs sm:p-6"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onClick={() => setActiveMember(null)}
-                  >
-                    <motion.div
-                      role="dialog"
-                      aria-modal="true"
-                      aria-labelledby="dev-modal-title"
-                      className="wd-card relative flex w-full max-w-4xl flex-col overflow-hidden"
-                      style={{ maxHeight: '90dvh' }}
-                      initial={{ opacity: 0, scale: 0.96, y: 12 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.96, y: 12 }}
-                      transition={{ duration: 0.2 }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="wd-card-bar" style={{ background: activeMember.accent }} />
-
-                      <div className="flex shrink-0 items-start justify-between gap-4 border-b-2 border-black/50 px-5 pt-6 pb-4 sm:px-7">
-                        <div className="min-w-0">
-                          <span
-                            className="font-['Press_Start_2P',monospace] text-[10px] uppercase"
-                            style={{ color: activeMember.accent }}
-                          >
-                            {activeMember.slot} · {activeMember.branch}
-                          </span>
-                          <h2
-                            id="dev-modal-title"
-                            className="mt-2 font-['Press_Start_2P',monospace] text-base leading-snug text-white [text-shadow:2px_2px_0_#000] sm:text-2xl"
-                          >
-                            {activeMember.name}
-                          </h2>
-                          <p className="mt-1 text-lg text-[#cbd5e1]">
-                            {activeMember.role} · {activeMember.handle}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveMember(null)}
-                          aria-label="Close builder profile"
-                          className="ww-btn ww-btn-red ww-btn-compact grid h-10 w-10 shrink-0 place-items-center p-0"
-                        >
-                          <X className="h-5 w-5" />
-                        </button>
-                      </div>
-
-                      <div
-                        ref={modalScrollRef}
-                        tabIndex={0}
-                        data-lenis-prevent="true"
-                        onWheel={(e) => e.stopPropagation()}
-                        onTouchMove={(e) => e.stopPropagation()}
-                        style={{ maxHeight: 'calc(90dvh - 13rem)', touchAction: 'pan-y' }}
-                        className="wd-modal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 focus:outline-none sm:p-7"
-                      >
-                        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-12">
-                          <div className="md:col-span-5">
-                            <div className="wd-thumb-frame mx-auto aspect-square w-full max-w-[280px] overflow-hidden md:max-w-none">
-                              <img
-                                src={activeMember.avatar}
-                                alt={activeMember.name}
-                                loading="eager"
-                                decoding="async"
-                                referrerPolicy="no-referrer"
-                                onError={(e) => handleImgErrorRetry(e)}
-                                className="h-full w-full object-cover"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="space-y-4 md:col-span-7">
-                            <div className="wd-inner-panel p-4">
-                              <span
-                                className="block font-['Press_Start_2P',monospace] text-[9px] uppercase tracking-wider"
-                                style={{ color: activeMember.accent }}
-                              >
-                                Builder Overview
-                              </span>
-                              <p className="mt-2 text-xl leading-relaxed text-[#f0f6fc]">
-                                {activeMember.summary}
-                              </p>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                              <div className="wd-inner-panel p-3">
-                                <span className="block font-['Press_Start_2P',monospace] text-[9px] text-[#FFAA00]">
-                                  OWNED MODULES
-                                </span>
-                                <p className="mt-1.5 text-lg leading-snug text-[#dbe5ef]">
-                                  {activeMember.ownedModules}
-                                </p>
-                              </div>
-                              <div className="wd-inner-panel p-3">
-                                <span className="block font-['Press_Start_2P',monospace] text-[9px] text-[#55FFFF]">
-                                  PRIMARY STACK
-                                </span>
-                                <p className="mt-1.5 text-lg leading-snug text-[#dbe5ef]">
-                                  {activeMember.stack.join(' · ')}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div
-                              className="wd-inner-panel p-4"
-                              style={{ '--accent': activeMember.accent } as React.CSSProperties}
-                            >
-                              <span className="mb-2.5 block font-['Press_Start_2P',monospace] text-[9px] uppercase tracking-wider text-[#55FF55]">
-                                Key Contributions
-                              </span>
-                              <ul className="wd-checklist text-lg text-[#e2eaf2]">
-                                {activeMember.highlights.map((item) => (
-                                  <li key={item}>{item}</li>
-                                ))}
-                              </ul>
-                            </div>
-
-                            <div className="wd-inner-panel flex flex-wrap items-center justify-between gap-2 p-3">
-                              <span className="font-['Press_Start_2P',monospace] text-[9px] text-[#C77DFF]">
-                                FAVORITE BIOME
-                              </span>
-                              <span className="text-lg text-[#f0f6fc]">{activeMember.favoriteBiome}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t-2 border-black/60 bg-[#21150d] px-5 py-3.5 sm:px-7">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <a
-                            href={activeMember.githubUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="ww-btn ww-btn-iron wd-mc-btn"
-                          >
-                            <Github className="h-3.5 w-3.5" />
-                            <span>GitHub</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                          <a
-                            href={activeMember.linkedinUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="ww-btn ww-btn-blue wd-mc-btn"
-                          >
-                            <Linkedin className="h-3.5 w-3.5" />
-                            <span>LinkedIn</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveMember(null)}
-                          className="ww-btn ww-btn-green wd-mc-btn"
-                        >
-                          Close
-                        </button>
-                      </div>
-                    </motion.div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>,
-            document.body
-          )}
 
         <Footer />
       </div>

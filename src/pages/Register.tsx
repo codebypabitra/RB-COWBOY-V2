@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { ArrowLeft, ArrowRight, FileText, MapPin, Phone, Users } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import MinecraftAlertModal from '../components/MinecraftAlertModal';
@@ -14,28 +15,25 @@ import {
 import {
   callGasApi,
   formatApiError,
+  uploadDocumentToDrive,
   uploadImageToDrive,
 } from '../lib/api';
 import { useToast } from '../components/ToastProvider';
 import { triggerPixelConfetti } from '../components/PixelConfetti';
 import { ASSETS } from '../lib/assets';
+import { handleImgErrorRetry } from '../lib/assetLoader';
+import { getEventBySlug, ROBOMANIA_EVENTS } from '../lib/eventsData';
 
 const EVENT_NAME = 'ROBOMANIA 2K27';
-const THEME_NAME = 'Technology, Robotics, Innovation, Coding, Engineering and Hackathons';
 const FEE_INR = 150;
-
-const OFFICIAL_EVENTS = [
-  { value: '', text: '-- Select an Event --' },
-  { value: 'Robo Race', text: 'Robo Race' },
-  { value: 'Line Follower', text: 'Line Follower' },
-  { value: 'Robo Sumo', text: 'Robo Sumo' },
-  { value: 'The Innovation Challenge', text: 'The Innovation Challenge' },
-];
 
 const MIN_TEAM_LEN = 3;
 const MAX_TEAM_LEN = 30;
 const MAX_FILE_BYTES = 10485760;
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+const ALLOWED_ABSTRACT_ACCEPT =
+  '.pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/png,image/jpeg,image/webp';
+const ALLOWED_ABSTRACT_EXTENSIONS = ['.pdf', '.doc', '.docx', '.ppt', '.pptx', '.png', '.jpg', '.jpeg', '.webp'];
 
 interface StepDef {
   id: StepId;
@@ -50,6 +48,7 @@ type StepId =
   | 'member2'
   | 'member3'
   | 'member4'
+  | 'abstract'
   | 'payment';
 
 const STEP_CONFIG: Record<StepId, { label: string; accent: string }> = {
@@ -59,6 +58,7 @@ const STEP_CONFIG: Record<StepId, { label: string; accent: string }> = {
   member2: { label: 'Member 2', accent: '#f2b705' },
   member3: { label: 'Member 3', accent: '#55c038' },
   member4: { label: 'Member 4', accent: '#b074ff' },
+  abstract: { label: 'Abstract', accent: '#55ffff' },
   payment: { label: 'Payment', accent: '#ff6fae' },
 };
 
@@ -97,6 +97,8 @@ interface RegFormData {
   m4Name: string;
   password: string;
   confirmPassword: string;
+  abstractFile: File | null;
+  abstractUrl: string;
   paymentScreenshot: File | null;
   receiptUrl: string;
   transactionId: string;
@@ -194,7 +196,8 @@ const getMemberPrefixes = (size: number): PrefixKey[] =>
 function validateStep(
   stepId: StepId,
   data: RegFormData,
-  teamSize: number
+  teamSize: number,
+  requiresAbstract: boolean
 ): Record<string, string> {
   const errs: Record<string, string> = {};
   const setErr = (k: string, msg: string | null) => {
@@ -265,6 +268,11 @@ function validateStep(
       break;
     case 'member4':
       if (teamSize === 5) validatePerson('m4');
+      break;
+    case 'abstract':
+      if (requiresAbstract && !data.abstractFile && !data.abstractUrl) {
+        errs.abstractFile = 'Abstract upload is required for The Innovation Challenge';
+      }
       break;
     case 'payment':
       if (!data.paymentScreenshot && !data.receiptUrl) {
@@ -607,6 +615,7 @@ function FileField({
   file,
   error,
   fileError,
+  accept = ALLOWED_MIME_TYPES.join(','),
   hint = 'PNG, JPG, JPEG or WEBP. Maximum file size: 10MB',
   className = '',
 }: {
@@ -616,6 +625,7 @@ function FileField({
   file: File | null;
   error?: string;
   fileError?: string | null;
+  accept?: string;
   hint?: string;
   className?: string;
 }) {
@@ -629,7 +639,7 @@ function FileField({
         type="file"
         name={name}
         onChange={onChange}
-        accept={ALLOWED_MIME_TYPES.join(',')}
+        accept={accept}
         className={`mc-input ${error || fileError ? 'err' : ''}`}
         animate={error || fileError ? SHAKE_ANIM : { x: 0 }}
         transition={{ duration: 0.35 }}
@@ -760,11 +770,15 @@ function MemberFields({
 }
 
 export default function Register() {
+  const { eventSlug } = useParams<{ eventSlug?: string }>();
+  const activeEvent = getEventBySlug(eventSlug);
+  const requiresAbstract = Boolean(activeEvent?.requiresAbstract);
+
   const [teamSize, setTeamSize] = useState<2 | 3 | 4 | 5>(4);
   const [currentTab, setCurrentTab] = useState<StepId>('teamInfo');
   const [formData, setFormData] = useState<RegFormData>({
     teamSize: 4,
-    eventName: '',
+    eventName: activeEvent?.officialName || '',
     teamName: '',
     city: '',
     college: '',
@@ -791,6 +805,8 @@ export default function Register() {
     m4Name: '',
     password: '',
     confirmPassword: '',
+    abstractFile: null,
+    abstractUrl: '',
     paymentScreenshot: null,
     receiptUrl: '',
     transactionId: '',
@@ -800,6 +816,19 @@ export default function Register() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const nextEventName = activeEvent?.officialName || '';
+    setFormData((prev) => ({
+      ...prev,
+      eventName: nextEventName,
+      ...(activeEvent?.requiresAbstract ? {} : { abstractFile: null, abstractUrl: '' }),
+    }));
+    setErrors({});
+    setFileErrors({});
+    setCurrentTab('teamInfo');
+  }, [activeEvent?.slug, activeEvent?.officialName, activeEvent?.requiresAbstract]);
 
   const [alertModal, setAlertModal] = useState<{
     isOpen: boolean;
@@ -860,29 +889,55 @@ export default function Register() {
     if (e.target instanceof HTMLInputElement && e.target.files) {
       const file = e.target.files[0];
       if (!file) return;
-      if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-        const msg = 'Only JPG, PNG or WEBP images are allowed';
-        setFileErrors((prev) => ({ ...prev, [name]: msg }));
-        toast.error(msg, 'INVALID FILE TYPE');
-        e.target.value = '';
-        return;
-      }
-      if (file.size > MAX_FILE_BYTES) {
-        const msg = `File size must be less than 10MB. Current size: ${(file.size / 1048576).toFixed(2)}MB`;
-        setFileErrors((prev) => ({
+
+      if (name === 'abstractFile') {
+        const lowerName = file.name.toLowerCase();
+        const hasAllowedExt = ALLOWED_ABSTRACT_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
+        if (!hasAllowedExt) {
+          const msg = 'Upload a PDF, DOC, DOCX, PPT, PPTX, PNG, JPG, or WEBP abstract file';
+          setFileErrors((prev) => ({ ...prev, [name]: msg }));
+          toast.error(msg, 'INVALID ABSTRACT FILE');
+          e.target.value = '';
+          return;
+        }
+        if (file.size > MAX_FILE_BYTES) {
+          const msg = `Abstract file must be less than 10MB. Current size: ${(file.size / 1048576).toFixed(2)}MB`;
+          setFileErrors((prev) => ({ ...prev, [name]: msg }));
+          toast.error(msg, 'FILE TOO LARGE');
+          e.target.value = '';
+          return;
+        }
+        setFileErrors((prev) => ({ ...prev, [name]: null }));
+        setFormData((prev) => ({
           ...prev,
-          [name]: msg,
+          abstractFile: file,
+          abstractUrl: '',
         }));
-        toast.error(msg, 'FILE TOO LARGE');
-        e.target.value = '';
-        return;
+      } else {
+        if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+          const msg = 'Only JPG, PNG or WEBP images are allowed';
+          setFileErrors((prev) => ({ ...prev, [name]: msg }));
+          toast.error(msg, 'INVALID FILE TYPE');
+          e.target.value = '';
+          return;
+        }
+        if (file.size > MAX_FILE_BYTES) {
+          const msg = `File size must be less than 10MB. Current size: ${(file.size / 1048576).toFixed(2)}MB`;
+          setFileErrors((prev) => ({
+            ...prev,
+            [name]: msg,
+          }));
+          toast.error(msg, 'FILE TOO LARGE');
+          e.target.value = '';
+          return;
+        }
+        setFileErrors((prev) => ({ ...prev, [name]: null }));
+        setFormData((prev) => ({
+          ...prev,
+          [name]: file,
+          ...(name === 'paymentScreenshot' ? { receiptUrl: '' } : {}),
+        }));
       }
-      setFileErrors((prev) => ({ ...prev, [name]: null }));
-      setFormData((prev) => ({
-        ...prev,
-        [name]: file,
-        ...(name === 'paymentScreenshot' ? { receiptUrl: '' } : {}),
-      }));
     } else {
       const value = e.target.value;
       setFormData((prev) => ({ ...prev, [name]: sanitizeInput(name, value) }));
@@ -899,7 +954,7 @@ export default function Register() {
   const handleBlur = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
     if (type === 'file' || !value) return;
-    const stepErrs = validateStep(currentTab, formData, teamSize);
+    const stepErrs = validateStep(currentTab, formData, teamSize, requiresAbstract);
     if (stepErrs[name]) {
       setErrors((prev) => ({ ...prev, [name]: stepErrs[name] }));
     }
@@ -920,6 +975,7 @@ export default function Register() {
     ...(teamSize >= 3 ? [{ id: 'member2' as StepId, ...STEP_CONFIG.member2 }] : []),
     ...(teamSize >= 4 ? [{ id: 'member3' as StepId, ...STEP_CONFIG.member3 }] : []),
     ...(teamSize === 5 ? [{ id: 'member4' as StepId, ...STEP_CONFIG.member4 }] : []),
+    ...(requiresAbstract ? [{ id: 'abstract' as StepId, ...STEP_CONFIG.abstract }] : []),
     { id: 'payment', ...STEP_CONFIG.payment },
   ];
 
@@ -927,7 +983,7 @@ export default function Register() {
     const allErrors: Record<string, string> = {};
     let firstErrorTab: StepId | null = null;
     steps.forEach((step) => {
-      const stepErrs = validateStep(step.id, formData, teamSize);
+      const stepErrs = validateStep(step.id, formData, teamSize, requiresAbstract);
       if (!firstErrorTab && Object.keys(stepErrs).length > 0) {
         firstErrorTab = step.id;
       }
@@ -951,9 +1007,45 @@ export default function Register() {
   };
 
   const handleConfirmSubmit = async () => {
-    if (!agreed) return;
+    if (!agreed || !activeEvent) return;
     setSubmitting(true);
     try {
+      let abstractUrl = formData.abstractUrl ? formData.abstractUrl.trim() : '';
+      if (requiresAbstract && formData.abstractFile && !abstractUrl) {
+        try {
+          const uploadedAbstract = await uploadDocumentToDrive(
+            formData.abstractFile,
+            `abstract_${formData.teamName.trim().replace(/\s+/g, '_')}_${Date.now()}_${formData.abstractFile.name}`,
+            'abstracts'
+          );
+          abstractUrl = uploadedAbstract.driveUrl || uploadedAbstract.imageUrl;
+          setFormData((prev) => ({ ...prev, abstractUrl }));
+        } catch (err) {
+          const msg = formatApiError(err, 'Unknown error');
+          setConfirmOpen(false);
+          toast.error(`Failed to upload abstract: ${msg}`, 'ABSTRACT UPLOAD FAILED');
+          showAlert(
+            `Failed to upload abstract file: ${msg}`,
+            'ABSTRACT UPLOAD FAILED',
+            'error'
+          );
+          setSubmitting(false);
+          return;
+        }
+      }
+
+      if (requiresAbstract && !abstractUrl) {
+        setConfirmOpen(false);
+        toast.warning('Abstract upload is required for The Innovation Challenge.', 'ABSTRACT REQUIRED');
+        showAlert(
+          'Please upload your Abstract file for The Innovation Challenge before submitting.',
+          'ABSTRACT REQUIRED',
+          'warning'
+        );
+        setSubmitting(false);
+        return;
+      }
+
       let receiptUrl = formData.receiptUrl ? formData.receiptUrl.trim() : '';
       let receiptFileId = '';
       if (formData.paymentScreenshot && !receiptUrl) {
@@ -1039,9 +1131,14 @@ export default function Register() {
         });
       }
 
+      // Send a guaranteed non-null abstract value so legacy or updated GAS backends never raise an abstract null error
+      const safeAbstractField = requiresAbstract
+        ? abstractUrl
+        : `Not applicable for ${activeEvent.officialName} — Abstract submission is exclusively required for The Innovation Challenge event at ROBOMANIA 2K27.`;
+
       const payload = {
         team_name: formData.teamName.trim(),
-        theme: formData.eventName || THEME_NAME,
+        theme: activeEvent.officialName,
         city: formData.city.trim(),
         college: formData.college.trim(),
         state: formData.state ? formData.state.trim() : 'Odisha',
@@ -1049,7 +1146,9 @@ export default function Register() {
         payment_transaction_id: formData.transactionId.trim(),
         receipt_url: receiptUrl,
         receipt_file_id: receiptFileId,
-        ppt_link: '',
+        ppt_link: requiresAbstract ? abstractUrl : '',
+        abstract_url: requiresAbstract ? abstractUrl : '',
+        abstract: safeAbstractField,
         video_link: '',
         players,
       };
@@ -1062,7 +1161,7 @@ export default function Register() {
 
       const successMsg =
         resJson.message ||
-        `Registration successful! Team: ${resJson.team_name || formData.teamName} (ID: ${resJson.team_id})`;
+        `Registration successful for ${activeEvent.officialName}! Team: ${resJson.team_name || formData.teamName} (ID: ${resJson.team_id})`;
 
       triggerPixelConfetti('celebration');
       toast.success(successMsg, 'SQUAD REGISTERED!');
@@ -1070,8 +1169,8 @@ export default function Register() {
         successMsg,
         'REGISTRATION SUCCESSFUL!',
         'success',
-        () => navigate('/login'),
-        'PROCEED TO LOGIN'
+        () => navigate('/events'),
+        'EXPLORE EVENTS'
       );
     } catch (err) {
       const errMsg = formatApiError(
@@ -1088,7 +1187,7 @@ export default function Register() {
 
   const navigateStep = (dir: 'next' | 'prev') => {
     if (dir === 'next') {
-      const stepErrs = validateStep(currentTab, formData, teamSize);
+      const stepErrs = validateStep(currentTab, formData, teamSize, requiresAbstract);
       if (Object.keys(stepErrs).length > 0) {
         setErrors(stepErrs);
         const firstErr = Object.values(stepErrs)[0];
@@ -1107,7 +1206,7 @@ export default function Register() {
     }
   };
 
-  const currentIdx = steps.findIndex((s) => s.id === currentTab);
+  const currentIdx = Math.max(0, steps.findIndex((s) => s.id === currentTab));
   const currentStep = steps[currentIdx] || steps[0];
   const isLastStep = currentTab === steps[steps.length - 1].id;
   const progressPct = ((currentIdx + 1) / steps.length) * 100;
@@ -1118,7 +1217,7 @@ export default function Register() {
   }, [currentIdx]);
 
   const isStepDone = (id: StepId) =>
-    Object.keys(validateStep(id, formData, teamSize)).length === 0;
+    Object.keys(validateStep(id, formData, teamSize, requiresAbstract)).length === 0;
 
   const partyStatus = getMemberPrefixes(teamSize).map((p) => ({
     id: p,
@@ -1145,6 +1244,149 @@ export default function Register() {
     }
   };
 
+  // Event-Wise Registration Hub when visiting /register without a specific event slug
+  if (!activeEvent) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div className="hf4 relative isolate min-h-screen w-full overflow-x-hidden">
+          <Navbar />
+          <img
+            src={ASSETS.regBg}
+            alt=""
+            aria-hidden="true"
+            className="fixed top-0 left-0 z-0 h-screen w-screen object-cover pointer-events-none select-none"
+          />
+          <style>{REGISTER_CSS}</style>
+
+          <main className="relative z-10 mx-auto w-full max-w-6xl px-3 pb-16 pt-24 sm:px-6 sm:pt-28">
+            <header className="mb-8 flex items-center justify-center gap-6 sm:mb-10 md:gap-14">
+              <div className="hidden md:block">
+                <McCube variant="grass" size={58} />
+              </div>
+              <div className="text-center">
+                <h1 className="sr-only">{EVENT_NAME} Event-Wise Registration</h1>
+                <motion.p
+                  className="px mc-title mt-0 lg:mt-8 text-white text-lg md:text-3xl"
+                  initial={{ opacity: 0, y: -20 }}
+                  animate={fontsReady ? { opacity: 1, y: 0 } : undefined}
+                  transition={{ duration: 0.6, ease: EASE }}
+                >
+                  Choose Your Event
+                </motion.p>
+                <p className="mt-3 text-2xl text-[#f3e6d3] [text-shadow:2px_2px_0_#000]">
+                  Each ROBOMANIA 2K27 event has its own dedicated registration form. Pick an arena below.
+                </p>
+              </div>
+              <div className="hidden md:block">
+                <McCube variant="ore" size={58} reverse />
+              </div>
+            </header>
+
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              {ROBOMANIA_EVENTS.map((ev) => {
+                const imgBroken = Boolean(failedImages[ev.slug]);
+                return (
+                  <article
+                    key={ev.slug}
+                    className="mc-shell flex flex-col justify-between overflow-hidden"
+                  >
+                    <div>
+                      <div className="h-2.5 border-b-2 border-black" style={{ background: ev.accent }} />
+                      <div className="p-4 sm:p-6">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                          <div className="h-28 w-28 shrink-0 overflow-hidden border-3 border-black bg-[#160e08]">
+                            {!imgBroken ? (
+                              <img
+                                src={ev.thumbnail}
+                                alt={ev.title}
+                                loading="eager"
+                                referrerPolicy="no-referrer"
+                                onError={(e) =>
+                                  handleImgErrorRetry(e, 2, () =>
+                                    setFailedImages((prev) => ({ ...prev, [ev.slug]: true }))
+                                  )
+                                }
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center p-2 text-center font-['Press_Start_2P',monospace] text-[9px] text-white">
+                                {ev.title}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <span
+                              className="px text-[9px] uppercase"
+                              style={{ color: ev.accent }}
+                            >
+                              {ev.number} · {ev.category}
+                            </span>
+                            <h2 className="px mc-title mt-1.5 text-sm leading-relaxed text-white sm:text-base">
+                              {ev.title}
+                            </h2>
+                            <p className="mt-1 text-xl text-[#d6c2a8]">{ev.subtitle}</p>
+                            <div className="mt-2 flex flex-wrap gap-3 text-lg text-[#f6bd58]">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Users className="h-4 w-4" />
+                                {ev.teamSizeLabel}
+                              </span>
+                              <span>· ₹{ev.feeInr} / Team</span>
+                              {ev.requiresAbstract && (
+                                <span className="inline-flex items-center gap-1 text-[#55ffff]">
+                                  · <FileText className="h-4 w-4" /> Abstract Upload Required
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mc-panel mt-4 space-y-2.5 p-3.5 text-lg">
+                          <div className="flex items-start gap-2">
+                            <MapPin className="mt-1 h-4 w-4 shrink-0 text-[#f6bd58]" />
+                            <span className="text-[#f3e6d3]">{ev.venue}</span>
+                          </div>
+                          <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-white/10 pt-2 text-base text-[#e6d9c8]">
+                            {ev.coordinators.map((coord) => (
+                              <span key={coord.phone} className="inline-flex items-center gap-1.5">
+                                <Phone className="h-3.5 w-3.5 text-[#55ff55]" />
+                                <span>
+                                  {coord.name}: <strong className="text-[#f6bd58]">{coord.displayPhone}</strong>
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 border-t-4 border-black/70 bg-[#1e130c] p-4 sm:px-6">
+                      <Link
+                        to={`/register/${ev.slug}`}
+                        className="mc-btn green flex-1"
+                      >
+                        <span>Register for {ev.officialName}</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </Link>
+                      <Link
+                        to={`/events/${ev.slug}`}
+                        className="mc-btn"
+                      >
+                        <span>Details</span>
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </main>
+
+          <Footer />
+        </div>
+      </MotionConfig>
+    );
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="hf4 relative isolate min-h-screen w-full overflow-x-hidden">
@@ -1158,25 +1400,72 @@ export default function Register() {
         <style>{REGISTER_CSS}</style>
 
         <main className="relative z-10 mx-auto w-full max-w-6xl px-3 pb-14 pt-24 sm:px-6 sm:pt-28">
-          <header className="mb-8 flex items-center justify-center gap-6 sm:mb-10 md:gap-14">
+          <header className="mb-6 flex items-center justify-center gap-6 sm:mb-8 md:gap-14">
             <div className="hidden md:block">
               <McCube variant="grass" size={58} />
             </div>
             <div className="text-center">
-              <h1 className="sr-only">{EVENT_NAME} Team Registration</h1>
+              <h1 className="sr-only">{activeEvent.officialName} Registration — {EVENT_NAME}</h1>
+              <span
+                className="px block text-[10px] uppercase tracking-wider"
+                style={{ color: activeEvent.accent }}
+              >
+                {activeEvent.number} · {activeEvent.category}
+              </span>
               <motion.p
-                className="px mc-title mt-0 lg:mt-10 text-white text-lg md:text-4xl"
+                className="px mc-title mt-2 text-white text-base md:text-3xl"
                 initial={{ opacity: 0, y: -20 }}
                 animate={fontsReady ? { opacity: 1, y: 0 } : undefined}
                 transition={{ duration: 0.6, ease: EASE }}
               >
-                Team Registration
+                {activeEvent.title} Registration
               </motion.p>
             </div>
             <div className="hidden md:block">
               <McCube variant="ore" size={58} reverse />
             </div>
           </header>
+
+          {/* Dedicated Event Info Banner */}
+          <div className="mc-shell mb-6 p-4 sm:p-5">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2 text-lg text-[#f6bd58]">
+                  <MapPin className="h-4 w-4 shrink-0" />
+                  <span className="text-white">{activeEvent.venue}</span>
+                </div>
+                <div className="flex flex-wrap gap-x-5 gap-y-1 text-lg text-[#e6d9c8]">
+                  {activeEvent.coordinators.map((coord) => (
+                    <span key={coord.phone} className="inline-flex items-center gap-1.5">
+                      <Phone className="h-3.5 w-3.5 text-[#55ff55]" />
+                      <span>
+                        {coord.name}:{' '}
+                        <a href={`tel:+91${coord.phone}`} className="text-[#f6bd58] hover:underline">
+                          {coord.displayPhone}
+                        </a>
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  to={`/events/${activeEvent.slug}`}
+                  className="mc-btn !min-h-[42px] !px-3.5 !py-2 !text-[9px]"
+                >
+                  <span>Event Rules</span>
+                </Link>
+                <Link
+                  to="/register"
+                  className="mc-btn !min-h-[42px] !px-3.5 !py-2 !text-[9px]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Switch Event</span>
+                </Link>
+              </div>
+            </div>
+          </div>
 
           <motion.div
             ref={shellRef}
@@ -1326,16 +1615,14 @@ export default function Register() {
                           </div>
 
                           <div className="mx-auto mt-7 grid max-w-2xl grid-cols-1 gap-x-5 gap-y-5 text-left md:grid-cols-2">
-                            <SelectField
-                              className="md:col-span-2"
-                              label="Select Event"
-                              name="eventName"
-                              value={formData.eventName}
-                              onChange={handleFieldChange}
-                              options={OFFICIAL_EVENTS}
-                              error={errors.eventName}
-                              required
-                            />
+                            <div className="md:col-span-2 mc-panel p-3.5">
+                              <span className="px block text-[9px] uppercase text-[#f6bd58]">
+                                Registering For Event
+                              </span>
+                              <p className="mt-1 text-2xl text-white">
+                                {activeEvent.officialName}
+                              </p>
+                            </div>
                             <TextField
                               className="md:col-span-2"
                               label="Team Name"
@@ -1383,7 +1670,7 @@ export default function Register() {
                           </div>
 
                           <p className="mc-hint mt-6 !text-[22px]">
-                            Select team size, choose an event &amp; enter your team details, then press Next
+                            Select team size &amp; enter your team details for {activeEvent.officialName}, then press Next
                           </p>
                         </div>
                       )}
@@ -1466,6 +1753,33 @@ export default function Register() {
                           onChange={handleFieldChange}
                           onBlur={handleBlur}
                         />
+                      )}
+
+                      {currentTab === 'abstract' && requiresAbstract && (
+                        <div>
+                          <SectionHeading>Abstract Submission</SectionHeading>
+                          <div className="mc-panel p-4 sm:p-6">
+                            <FileField
+                              label="Upload Project Abstract *"
+                              name="abstractFile"
+                              onChange={handleFieldChange}
+                              file={formData.abstractFile}
+                              error={errors.abstractFile}
+                              fileError={fileErrors.abstractFile}
+                              accept={ALLOWED_ABSTRACT_ACCEPT}
+                              hint="Accepted: PDF, DOC, DOCX, PPT, PPTX, PNG, JPG, WEBP. Maximum file size: 10MB"
+                            />
+                            {formData.abstractFile && (
+                              <div className="mt-3 flex items-center gap-2 border-2 border-[#55c038] bg-[#1b2a1a] p-2.5 text-[20px] text-[#7dea2b]">
+                                <span>✔</span>
+                                <span>
+                                  Ready to upload: {formData.abstractFile.name} (
+                                  {(formData.abstractFile.size / 1024).toFixed(1)} KB)
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       )}
 
                       {currentTab === 'payment' && (

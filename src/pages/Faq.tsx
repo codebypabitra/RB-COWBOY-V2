@@ -23,7 +23,7 @@ const FAQ_ITEMS = [
   {
     question: 'How does registration confirmation work?',
     answer:
-      'Complete online team registration with your payment receipt and UTR. Once verified by PMEC Robotics organizers, your status and allotted arena/lab appear in your Team Dashboard.',
+      'Complete online team registration with your payment receipt and UTR. Once verified by PMEC Robotics organizers, your confirmation and allotted arena/lab details are shared with your team lead.',
   },
   {
     question: 'What should we bring to ROBOMANIA 2K27?',
@@ -40,7 +40,7 @@ const FAQ_ITEMS = [
   },
   {
     question: 'Is a PPT or demo video required during registration?',
-    answer: 'No, PPT and demo links are optional at registration and can be added later from the Team Dashboard.',
+    answer: 'No, PPT and demo links are not mandatory during registration and can be shared with event coordinators if needed for The Innovation Challenge.',
   },
   {
     question: 'What is the last date to register?',
@@ -72,8 +72,8 @@ const FAQ_ITEMS = [
     answer: 'Yes, students from different engineering colleges can form an inter-college squad.',
   },
   {
-    question: "I didn't receive a password reset email. What should I do?",
-    answer: 'Check your spam folder or contact PMEC Robotics organizers at robomania@pmec.ac.in.',
+    question: 'Need to correct a registration detail after submitting?',
+    answer: 'Reach out to PMEC Robotics organizers at robomania@pmec.ac.in with your Team ID and UTR number.',
   },
   {
     question: 'Where can we find robot dimensions and arena specifications?',
@@ -89,7 +89,7 @@ const FAQ_ITEMS = [
   },
   {
     question: 'Can I add or update team members after registering?',
-    answer: 'Yes! Log in to the Team Dashboard to update member profiles or add up to 5 members.',
+    answer: 'Contact the PMEC Robotics registration desk or email robomania@pmec.ac.in with your Team ID before the roster lock deadline.',
   },
 ];
 

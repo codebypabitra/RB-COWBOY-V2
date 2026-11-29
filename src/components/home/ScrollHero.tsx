@@ -768,7 +768,6 @@ function ShimmerText({
 const REG_HINT = 'Last date to register: 15th February';
 const REGISTER_ROUTE = '/register';
 const PS_ROUTE = '/events';
-const LOGIN_ROUTE = '/login';
 const ZOOM_OUT_FRAME = 80;
 const ZOOM_DESKTOP = 6.5;
 const ZOOM_MOBILE = 2.5;
@@ -1132,8 +1131,8 @@ export default function ScrollHero() {
             />
           </div>
           <div className="flex flex-col items-center gap-4 sm:flex-col sm:gap-5 -mt-2 sm:-mt-4 md:-mt-6">
-            <div className="flex w-full flex-col items-center gap-2 sm:gap-3">
-              <HeroButton to={REGISTER_ROUTE} color="#c97a16" disabled={false} delay={0.4} hint="Join ROBOMANIA 2K27!">
+            <div ref={midBtnRef} className="flex w-full flex-col items-center gap-2 sm:gap-3">
+              <HeroButton to={REGISTER_ROUTE} color="#3d8c2a" disabled={false} delay={0.4} hint="Join ROBOMANIA 2K27!">
                 Register Now
               </HeroButton>
               <motion.p
@@ -1145,14 +1144,9 @@ export default function ScrollHero() {
                 {REG_HINT}
               </motion.p>
             </div>
-            <div ref={midBtnRef} className="w-full">
+            <div ref={botBtnRef} className="w-full">
               <HeroButton to={PS_ROUTE} color="#3e5c76" delay={0.6} hint="Explore all 4 events">
                 View Robomania Events
-              </HeroButton>
-            </div>
-            <div ref={botBtnRef} className="w-full">
-              <HeroButton to={LOGIN_ROUTE} color="#a83224" delay={0.8} hint="Enter team dashboard">
-                Login
               </HeroButton>
             </div>
           </div>

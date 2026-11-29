@@ -17,6 +17,7 @@ export interface BackendTeam {
   size: number;
   theme: string;
   ppt_link: string;
+  abstract_url?: string;
   video_link: string;
   payment_transaction_id: string;
   receipt_url: string;
@@ -241,6 +242,32 @@ export async function uploadImageToDrive(
   const baseName = fileName.replace(/\.(webp|png|jpe?g)$/i, '');
   const safeName = `${baseName}${ext}`;
   const base64 = await blobToBase64(processed);
+
+  return callGasApi<{
+    fileId: string;
+    imageUrl: string;
+    driveUrl: string;
+    fileName: string;
+  }>('uploadImage', {
+    fileName: safeName,
+    mimeType: actualMime,
+    base64,
+    folderType,
+  });
+}
+
+export async function uploadDocumentToDrive(
+  file: File,
+  fileName?: string,
+  folderType: 'abstracts' | 'receipts' = 'abstracts'
+): Promise<{ fileId: string; imageUrl: string; driveUrl: string; fileName: string }> {
+  if (!file) throw new Error('No abstract file provided for upload');
+  const safeName = (fileName || file.name || `abstract_${Date.now()}.pdf`).replace(
+    /[^A-Za-z0-9._-]/g,
+    '_'
+  );
+  const actualMime = file.type || 'application/pdf';
+  const base64 = await blobToBase64(file);
 
   return callGasApi<{
     fileId: string;

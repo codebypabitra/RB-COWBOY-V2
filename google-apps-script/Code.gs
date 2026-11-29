@@ -38,6 +38,7 @@ const TEAM_HEADERS = [
   'team_size',
   'theme',
   'ppt_link',
+  'abstract_url',
   'video_link',
   'payment_transaction_id',
   'receipt_url',
@@ -205,6 +206,7 @@ function setupSheets() {
   ensureAllSheets();
   getOrCreateUploadFolder('receipts');
   getOrCreateUploadFolder('avatars');
+  getOrCreateUploadFolder('abstracts');
 }
 
 function withLock(fn) {
@@ -351,7 +353,12 @@ function getOrCreateUploadFolder(folderType) {
       ? existing.next()
       : DriveApp.createFolder(CONFIG.ROOT_FOLDER_NAME);
   }
-  var subName = folderType === 'receipts' ? 'Payment_Receipts' : 'Member_Avatars';
+  var subName =
+    folderType === 'receipts'
+      ? 'Payment_Receipts'
+      : folderType === 'abstracts'
+        ? 'Project_Abstracts'
+        : 'Member_Avatars';
   var subs = rootFolder.getFoldersByName(subName);
   return subs.hasNext() ? subs.next() : rootFolder.createFolder(subName);
 }
@@ -368,14 +375,19 @@ function extractDriveFileId(url) {
 
 function handleUploadImage(body) {
   var base64 = String(body.base64 || '');
-  if (!base64) throw new Error('Image payload is empty');
+  if (!base64) throw new Error('File payload is empty');
   var cleanBase64 = base64.indexOf(',') !== -1 ? base64.split(',')[1] : base64;
   var mimeType = String(body.mimeType || 'image/webp');
   var fileName = String(body.fileName || 'upload_' + Date.now() + '.webp').replace(
     /[^A-Za-z0-9._-]/g,
     '_'
   );
-  var folderType = body.folderType === 'receipts' ? 'receipts' : 'avatars';
+  var folderType =
+    body.folderType === 'receipts'
+      ? 'receipts'
+      : body.folderType === 'abstracts'
+        ? 'abstracts'
+        : 'avatars';
 
   var bytes = Utilities.base64Decode(cleanBase64);
   var blob = Utilities.newBlob(bytes, mimeType, fileName);
@@ -408,7 +420,9 @@ function handleRegisterTeam(body) {
   var college = String(body.college || '').trim();
   var city = String(body.city || '').trim();
   var state = String(body.state || 'Odisha').trim();
+  var themeVal = String(body.theme || CONFIG.THEME_NAME).trim();
   var pptLink = String(body.ppt_link || '').trim();
+  var abstractUrl = String(body.abstract_url || '').trim();
   var videoLink = String(body.video_link || '').trim();
   var txId = String(body.payment_transaction_id || '').trim();
   var receiptUrl = String(body.receipt_url || '').trim();
@@ -419,7 +433,14 @@ function handleRegisterTeam(body) {
   if (college.length < 3) throw new Error('College name is required');
   if (city.length < 2) throw new Error('City is required');
   if (pptLink && !/^https?:\/\/.+/i.test(pptLink)) {
-    throw new Error('PPT link must start with http:// or https://');
+    throw new Error('PPT / Abstract link must start with http:// or https://');
+  }
+  if (abstractUrl && !/^https?:\/\/.+/i.test(abstractUrl)) {
+    throw new Error('Abstract URL must start with http:// or https://');
+  }
+  var isInnovationEvent = themeVal.toLowerCase().indexOf('innovation') !== -1;
+  if (isInnovationEvent && !abstractUrl && !pptLink) {
+    throw new Error('Abstract upload is required for The Innovation Challenge');
   }
   if (!txId) throw new Error('Payment Transaction ID is required');
   if (!receiptUrl) throw new Error('Payment screenshot receipt URL is required');
@@ -491,8 +512,9 @@ function handleRegisterTeam(body) {
     city: city,
     state: state,
     team_size: players.length,
-    theme: String(body.theme || CONFIG.THEME_NAME),
-    ppt_link: pptLink,
+    theme: themeVal,
+    ppt_link: pptLink || abstractUrl,
+    abstract_url: isInnovationEvent ? (abstractUrl || pptLink) : '',
     video_link: videoLink,
     payment_transaction_id: txId,
     receipt_url: receiptUrl,
@@ -1137,6 +1159,7 @@ function formatTeam(t) {
     size: Number(t.team_size) || 2,
     theme: String(t.theme || CONFIG.THEME_NAME),
     ppt_link: String(t.ppt_link || ''),
+    abstract_url: String(t.abstract_url || ''),
     video_link: String(t.video_link || ''),
     payment_transaction_id: String(t.payment_transaction_id || ''),
     receipt_url: String(t.receipt_url || ''),

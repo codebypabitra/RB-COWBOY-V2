@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, Camera, Check, Code2, Copy, MapPin as LucideMapPin, Rocket, Trophy } from 'lucide-react';
+import { Camera, Check, Code2, Copy, MapPin as LucideMapPin, Rocket, Trophy } from 'lucide-react';
 import { ASSETS } from '../lib/assets';
 import { handleImgErrorRetry } from '../lib/assetLoader';
 import { useToast } from './ToastProvider';
@@ -49,8 +49,6 @@ const VENUE = {
   name: 'Parala Maharaja Engineering College (PMEC)',
   street: 'Sitalapalli Road, Ganjam Dist.',
   cityPin: 'Berhampur – 761003, Odisha, India',
-  landmark: 'Main Robotics Arena · Near Tata Steel SEZ Road',
-  hours: 'Fest Check-in & Pit Desk: 8:30 AM onwards',
   fullAddress:
     'Parala Maharaja Engineering College (PMEC), Sitalapalli Road, Berhampur - 761003, Odisha, India',
   mapsUrl:
@@ -92,7 +90,7 @@ const QUICK_LINKS = [
 ];
 
 const PX_FONT = "font-['Press_Start_2P',monospace]";
-const BODY_FONT = "font-['VT323','Courier_New',monospace]";
+const BODY_FONT = "font-['VT323',monospace]";
 const FOCUS_RING =
   'focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#F2C14E]';
 
@@ -342,11 +340,6 @@ function FindUsSection() {
                 <span>
                   {VENUE.street}, {VENUE.cityPin}
                 </span>
-              </span>
-              <span className="pl-5 text-[17px] text-[#ffd54f]">{VENUE.landmark}</span>
-              <span className="inline-flex items-center gap-1.5 pt-0.5 text-[17px] text-[#A8E063]">
-                <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{VENUE.hours}</span>
               </span>
             </address>
           </div>

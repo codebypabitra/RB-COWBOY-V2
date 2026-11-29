@@ -46,8 +46,8 @@ const TEAM_CONTACTS: TeamContact[] = [
 ];
 
 const PIXELATED = '[image-rendering:pixelated]';
-const PX_FONT = "[font-family:'Press_Start_2P','Courier_New',monospace]";
-const VT_FONT = "[font-family:VT323,'Courier_New',monospace]";
+const PX_FONT = "[font-family:'Press_Start_2P',monospace]";
+const VT_FONT = "[font-family:'VT323','Courier_New',monospace]";
 const BG_STRETCH = 'bg-center bg-no-repeat [background-size:100%_100%]';
 const BG_COVER = 'bg-center bg-cover bg-no-repeat';
 const FOCUS_GOLD =

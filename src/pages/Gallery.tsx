@@ -150,7 +150,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 const GALLERY_CSS = `
 .gl-page,
 .gl-lightbox-portal {
-  --px: 'Press Start 2P', 'Courier New', monospace;
+  --px: 'Press Start 2P', monospace;
   --body: 'VT323', 'Courier New', monospace;
   --stone: #2b1c12;
   --stone-hi: #6e4a2e;

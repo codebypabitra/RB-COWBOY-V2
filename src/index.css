@@ -4,7 +4,7 @@ html {
   background-color: #120b07;
   color: #ffffff;
   scroll-behavior: smooth;
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M2 2 L2 25 L8 19 L12 29 L17 27 L13 17 L22 17 Z' fill='%231c0d04' stroke='%231c0d04' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M3.5 4.2 L3.5 22 L8.3 17.2 L12.6 27.3 L15.2 26.2 L11 16 L19.2 16 Z' fill='%23b86523'/%3E%3Cpath d='M3.5 4.2 L3.5 22 L8.3 17.2 L11 16 Z' fill='%23ffd966'/%3E%3Cpath d='M3.5 4.2 L11 16 L19.2 16 Z' fill='%23e89b2d'/%3E%3Cpath d='M8.8 18.6 L11.5 17.5 L12.7 20.4 L10 21.5 Z' fill='%23c92a2a'/%3E%3Ccircle cx='24' cy='24' r='4.2' fill='%231c0d04'/%3E%3Cpath d='M24 20.4 L25 22.8 L27.6 23 L25.6 24.6 L26.2 27.1 L24 25.8 L21.8 27.1 L22.4 24.6 L20.4 23 L23 22.8 Z' fill='%23ffe066'/%3E%3C/svg%3E") 2 2, auto;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 2.5 L3 22.8 L8.4 17.8 L12.2 25.2 L15.4 23.7 L11.6 16.4 L19.2 16.4 Z' fill='%231a0d05' stroke='%231a0d05' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M4.5 5.3 L4.5 19.7 L8.8 15.8 L12.8 23.5 L14.1 22.8 L10.1 15.2 Z' fill='%23fff8ea'/%3E%3Cpath d='M4.5 5.3 L10.1 15.2 L16.7 15.2 Z' fill='%23f0ad32'/%3E%3C/svg%3E") 3 3, auto;
 }
 
 html.lenis,
@@ -38,7 +38,7 @@ input[type='checkbox'],
 input[type='radio'],
 input[type='file'],
 .cursor-pointer {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpolygon points='16,3 19.6,11.2 28.5,12 21.8,17.8 23.8,26.6 16,22 8.2,26.6 10.2,17.8 3.5,12 12.4,11.2' fill='%23f59e0b' stroke='%23241004' stroke-width='2' stroke-linejoin='round'/%3E%3Cpolygon points='16,4.5 19,11.5 16,16 13,11.5' fill='%23fff3a0'/%3E%3Cpolygon points='16,16 12.4,11.8 5,12.5 10.6,17.4' fill='%23ffe066'/%3E%3Cpolygon points='16,16 21.4,17.4 23,25.2 16,21.1' fill='%23b45309'/%3E%3Ccircle cx='16' cy='3' r='2.1' fill='%23ffe066' stroke='%23241004' stroke-width='1.3'/%3E%3Ccircle cx='28.5' cy='12' r='2.1' fill='%23f59e0b' stroke='%23241004' stroke-width='1.3'/%3E%3Ccircle cx='23.8' cy='26.6' r='2.1' fill='%23d97706' stroke='%23241004' stroke-width='1.3'/%3E%3Ccircle cx='8.2' cy='26.6' r='2.1' fill='%23d97706' stroke='%23241004' stroke-width='1.3'/%3E%3Ccircle cx='3.5' cy='12' r='2.1' fill='%23ffe066' stroke='%23241004' stroke-width='1.3'/%3E%3Ccircle cx='16' cy='16' r='4.2' fill='%238a3b08' stroke='%23241004' stroke-width='1.3'/%3E%3Ccircle cx='16' cy='16' r='2.1' fill='%23fff3a0'/%3E%3C/svg%3E") 16 2, pointer !important;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='8' fill='none' stroke='%231a0d05' stroke-width='3.6'/%3E%3Cpath d='M14 2.5 V7.5 M14 20.5 V25.5 M2.5 14 H7.5 M20.5 14 H25.5' fill='none' stroke='%231a0d05' stroke-width='3.6' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='14' r='8' fill='none' stroke='%23e8a735' stroke-width='1.6'/%3E%3Cpath d='M14 2.5 V7.5 M14 20.5 V25.5 M2.5 14 H7.5 M20.5 14 H25.5' fill='none' stroke='%23fff3c4' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='14' r='2.8' fill='%231a0d05'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23ff5a26'/%3E%3C/svg%3E") 14 14, pointer !important;
 }
 
 input:not([type='checkbox']):not([type='radio']):not([type='submit']):not([type='button']):not([type='file']),
@@ -270,16 +270,16 @@ body::-webkit-scrollbar {
     inset -3px -3px 0 #2b211a;
 }
 
-/* Cowboy Sunset Brass (Primary / Register / Confirm) */
+/* Frontier Cactus Green (Primary / Register / Confirm) */
 .ww-btn-green {
-  --mc-bg: #c97a16;
-  --mc-hi: #f6bd58;
-  --mc-lo: #7a4408;
-  --mc-hover-bg: #de8c22;
-  --mc-hover-hi: #ffd278;
-  --mc-hover-lo: #7a4408;
-  --mc-text: #fffaf0;
-  --mc-text-shadow: 2px 2px 0 #4a2604;
+  --mc-bg: #3d8c2a;
+  --mc-hi: #7ed45b;
+  --mc-lo: #225416;
+  --mc-hover-bg: #4ba336;
+  --mc-hover-hi: #94e672;
+  --mc-hover-lo: #225416;
+  --mc-text: #f6fff2;
+  --mc-text-shadow: 2px 2px 0 #15380c;
 }
 
 /* Cowboy Frontier Denim (Events / Info / Secondary) */

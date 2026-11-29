@@ -135,8 +135,8 @@ function CheckpointRow({
           } ${unlocked ? 'opacity-100' : 'opacity-60 saturate-50'}`}
         >
           <div className="flex items-center justify-between gap-3 border-b-2 border-[#5a3a1e] bg-[#c9ad6a] px-3 py-2">
-            <span className="font-['Press_Start_2P'] text-[8px] leading-4 sm:text-[9px]">{data.date}</span>
-            <span className={`font-['Press_Start_2P'] text-[7px] ${unlocked ? 'text-[#2f6b2f]' : 'text-[#7a2d1f]'}`}>
+            <span className="font-['Press_Start_2P',monospace] text-[8px] leading-4 sm:text-[9px]">{data.date}</span>
+            <span className={`font-['Press_Start_2P',monospace] text-[7px] ${unlocked ? 'text-[#2f6b2f]' : 'text-[#7a2d1f]'}`}>
               {unlocked ? 'UNLOCKED' : 'LOCKED'}
             </span>
           </div>
@@ -145,8 +145,8 @@ function CheckpointRow({
               {data.icon}
             </div>
             <div className="min-w-0">
-              <h3 className="font-['Press_Start_2P'] text-[11px] leading-5 sm:text-xs">{data.title}</h3>
-              <p className="mt-2 font-['Press_Start_2P'] text-[8px] leading-snug text-[#4a3520]">{data.blurb}</p>
+              <h3 className="font-['Press_Start_2P',monospace] text-[11px] leading-5 sm:text-xs">{data.title}</h3>
+              <p className="mt-2 font-['Press_Start_2P',monospace] text-[8px] leading-snug text-[#4a3520]">{data.blurb}</p>
             </div>
           </div>
           <AnimatePresence initial={false}>
@@ -160,10 +160,10 @@ function CheckpointRow({
                 className="overflow-hidden"
               >
                 <div className="border-t-2 border-dashed border-[#5a3a1e] px-4 py-3">
-                  <p className="font-['Press_Start_2P'] text-[8px] leading-4 text-[#7a2d1f]">{data.time}</p>
+                  <p className="font-['Press_Start_2P',monospace] text-[8px] leading-4 text-[#7a2d1f]">{data.time}</p>
                   <ul className="mt-3 space-y-1.5 text-sm text-[#2a1a0a]">
                     {data.details.map((line) => (
-                      <li key={line} className="flex gap-2 font-['Press_Start_2P'] text-[12px] tracking-tighter">
+                      <li key={line} className="flex gap-2 font-['Press_Start_2P',monospace] text-[12px] tracking-tighter">
                         <span className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-[#7a2d1f]" />
                         {line}
                       </li>
@@ -173,7 +173,7 @@ function CheckpointRow({
               </motion.div>
             )}
           </AnimatePresence>
-          <div className="border-t-2 border-[#5a3a1e]/40 px-3 py-1.5 text-right font-['Press_Start_2P'] text-[7px] text-[#7a5a30]">
+          <div className="border-t-2 border-[#5a3a1e]/40 px-3 py-1.5 text-right font-['Press_Start_2P',monospace] text-[7px] text-[#7a5a30]">
             {open ? 'TAP TO CLOSE' : 'TAP FOR INFO'}
           </div>
         </button>
@@ -189,7 +189,7 @@ function CheckpointRow({
           />
         )}
         <div
-          className={`relative grid h-11 w-11 place-items-center border-2 font-['Press_Start_2P'] text-[10px] shadow-[3px_3px_0_#000] transition-colors duration-500 ${
+          className={`relative grid h-11 w-11 place-items-center border-2 font-['Press_Start_2P',monospace] text-[10px] shadow-[3px_3px_0_#000] transition-colors duration-500 ${
             unlocked ? 'border-[#2a1a0a] bg-[#f5c542] text-[#2a1a0a]' : 'border-[#14100c] bg-[#4b4f5a] text-[#a3a7b3]'
           }`}
         >
@@ -275,7 +275,7 @@ export default function ScheduleMinecart() {
       </div>
 
       <div className="relative mx-auto max-w-5xl text-center">
-        <h2 className="font-['Press_Start_2P'] text-2xl leading-snug text-[#f5c542] [text-shadow:4px_4px_0_#2a1a0a] sm:text-4xl">
+        <h2 className="font-['Press_Start_2P',monospace] text-2xl leading-snug text-[#f5c542] [text-shadow:4px_4px_0_#2a1a0a] sm:text-4xl">
           ROBOMANIA 2K27 Schedule
         </h2>
         <p className="mx-auto mt-5 max-w-md text-sm text-[#d8c79a] sm:text-base">
@@ -330,7 +330,7 @@ export default function ScheduleMinecart() {
             >
               <span className="text-xl">{toast.icon}</span>
               <div>
-                <p className="font-['Press_Start_2P'] text-[8px] leading-4 text-[#f5c542]">Checkpoint reached</p>
+                <p className="font-['Press_Start_2P',monospace] text-[8px] leading-4 text-[#f5c542]">Checkpoint reached</p>
                 <p className="mt-1 text-xs text-[#d8c79a]">{toast.title} · +200 XP</p>
               </div>
             </motion.div>

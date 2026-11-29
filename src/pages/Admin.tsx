@@ -29,6 +29,12 @@ import {
   resolveImageUrl,
 } from '../lib/api';
 import { ASSETS } from '../lib/assets';
+import {
+  getEventBySlug,
+  matchEventOfficialName,
+  OfficialEventName,
+  ROBOMANIA_EVENTS,
+} from '../lib/eventsData';
 
 const ADMIN_TOKEN_KEY = 'hf4_admin_token';
 
@@ -51,6 +57,7 @@ const BTN_VARIANTS = {
 };
 
 type PaymentFilter = 'ALL' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+type EventFilter = 'ALL' | OfficialEventName;
 type SortKey = 'newest' | 'oldest' | 'name' | 'id';
 type SyncIntervalSec = 0 | 15 | 30 | 60;
 
@@ -424,6 +431,7 @@ export default function Admin() {
   const [fetchError, setFetchError] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [eventFilter, setEventFilter] = useState<EventFilter>('ALL');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('ALL');
   const [sortBy, setSortBy] = useState<SortKey>('newest');
   const [autoSyncSec, setAutoSyncSec] = useState<SyncIntervalSec>(15);
@@ -655,9 +663,85 @@ export default function Admin() {
     }
   };
 
+  const eventBreakdown = useMemo(() => {
+    return ROBOMANIA_EVENTS.map((ev) => {
+      const evTeams = teams.filter(
+        (t) => matchEventOfficialName(t.theme) === ev.officialName
+      );
+      let participants = 0;
+      let verified = 0;
+      let pending = 0;
+      let rejected = 0;
+      let abstracts = 0;
+
+      for (const t of evTeams) {
+        participants += t.players?.length || Number(t.size) || 0;
+        const st = String(t.verification_status || 'PENDING').toUpperCase();
+        if (st === 'VERIFIED' || st === 'APPROVED') verified++;
+        else if (st === 'REJECTED') rejected++;
+        else pending++;
+        if (t.abstract_url || t.ppt_link) abstracts++;
+      }
+
+      return {
+        event: ev,
+        totalTeams: evTeams.length,
+        totalParticipants: participants,
+        verified,
+        pending,
+        rejected,
+        abstracts,
+      };
+    });
+  }, [teams]);
+
+  const eventScopedTeams = useMemo(() => {
+    if (eventFilter === 'ALL') return teams;
+    return teams.filter((t) => matchEventOfficialName(t.theme) === eventFilter);
+  }, [teams, eventFilter]);
+
+  const activeStats = useMemo<AdminOverviewStats>(() => {
+    if (eventFilter === 'ALL') return stats;
+    let totalParticipants = 0;
+    let verifiedCount = 0;
+    let pendingCount = 0;
+    let rejectedCount = 0;
+    let withPptCount = 0;
+    let withVideoCount = 0;
+    let withReceiptCount = 0;
+    const colleges = new Set<string>();
+    const states = new Set<string>();
+
+    for (const t of eventScopedTeams) {
+      totalParticipants += t.players?.length || Number(t.size) || 0;
+      const st = String(t.verification_status || 'PENDING').toUpperCase();
+      if (st === 'VERIFIED' || st === 'APPROVED') verifiedCount++;
+      else if (st === 'REJECTED') rejectedCount++;
+      else pendingCount++;
+      if (t.abstract_url || t.ppt_link) withPptCount++;
+      if (t.video_link) withVideoCount++;
+      if (t.receipt_url) withReceiptCount++;
+      if (t.college) colleges.add(String(t.college).trim().toLowerCase());
+      if (t.state) states.add(String(t.state).trim().toLowerCase());
+    }
+
+    return {
+      total_teams: eventScopedTeams.length,
+      total_participants: totalParticipants,
+      verified_count: verifiedCount,
+      pending_count: pendingCount,
+      rejected_count: rejectedCount,
+      with_ppt_count: withPptCount,
+      with_video_count: withVideoCount,
+      with_receipt_count: withReceiptCount,
+      colleges_count: colleges.size,
+      states_count: states.size,
+    };
+  }, [eventFilter, eventScopedTeams, stats]);
+
   const filteredTeams = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = teams.filter((team) => {
+    const list = eventScopedTeams.filter((team) => {
       const status = String(team.verification_status || 'PENDING').toUpperCase();
       if (paymentFilter !== 'ALL' && status !== paymentFilter) return false;
 
@@ -665,6 +749,7 @@ export default function Admin() {
       const teamMatch =
         String(team.id ?? '').toLowerCase().includes(q) ||
         String(team.name ?? '').toLowerCase().includes(q) ||
+        String(team.theme ?? '').toLowerCase().includes(q) ||
         String(team.college ?? '').toLowerCase().includes(q) ||
         String(team.city ?? '').toLowerCase().includes(q) ||
         String(team.state ?? '').toLowerCase().includes(q) ||
@@ -691,7 +776,7 @@ export default function Admin() {
       return String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''));
     });
     return sorted;
-  }, [teams, searchQuery, paymentFilter, sortBy]);
+  }, [eventScopedTeams, searchQuery, paymentFilter, sortBy]);
 
   const handleExportCsv = () => {
     const headers = [
@@ -703,10 +788,10 @@ export default function Admin() {
       'Allotted Lab',
       'Transaction ID',
       'Receipt URL',
+      'Abstract / PPT URL',
       'College',
       'City',
       'State',
-      'PPT Link',
       'Video Link',
       'Lead Name',
       'Lead Email',
@@ -732,10 +817,10 @@ export default function Admin() {
         t.allotted_lab || '',
         t.payment_transaction_id,
         t.receipt_drive_url || t.receipt_url,
+        t.abstract_url || t.ppt_link || '',
         t.college,
         t.city,
         t.state,
-        t.ppt_link,
         t.video_link,
         lead?.name || '',
         lead?.email || '',
@@ -750,12 +835,16 @@ export default function Admin() {
         .join(',');
     });
 
+    const scopeSlug =
+      eventFilter === 'ALL'
+        ? 'overall'
+        : eventFilter.toLowerCase().replace(/\s+/g, '-');
     const csv = [headers.map(escapeCsvCell).join(','), ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `robomania2k27_teams_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `robomania2k27_${scopeSlug}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -904,16 +993,16 @@ export default function Admin() {
                     </motion.div>
 
                     <motion.p className="text-center text-[21px] text-gray-400" variants={FIELD_ITEM}>
-                      Team Leader?{' '}
+                      Not an organizer?{' '}
                       <a
-                        href="/login"
+                        href="/"
                         className="mc-link"
                         onClick={(e) => {
                           e.preventDefault();
-                          navigate('/login');
+                          navigate('/');
                         }}
                       >
-                        Go to Leader Login
+                        Return to Home
                       </a>
                     </motion.p>
                   </motion.form>
@@ -1062,52 +1151,156 @@ export default function Admin() {
             </div>
           )}
 
-          {/* 4 Live Overview Cards (Minecraft Card Architecture) */}
+          {/* Event-Wise & Overall View Switcher + Breakdown */}
+          <McCard
+            title="Event-Wise & Overall Breakdown"
+            accent={ACCENT_COLORS.payment}
+            delay={0.04}
+            className="mb-6"
+            action={
+              <span className="mc-badge gold">
+                View: {eventFilter === 'ALL' ? 'Overall (All Events)' : eventFilter}
+              </span>
+            }
+          >
+            {/* Event Filter Tabs */}
+            <div className="mb-5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setEventFilter('ALL')}
+                className={`mc-btn sm ${eventFilter === 'ALL' ? 'green' : ''}`}
+              >
+                <span>Overall ({stats.total_teams})</span>
+              </button>
+              {eventBreakdown.map(({ event, totalTeams }) => (
+                <button
+                  key={event.slug}
+                  type="button"
+                  onClick={() => setEventFilter(event.officialName)}
+                  className={`mc-btn sm ${
+                    eventFilter === event.officialName ? 'gold' : ''
+                  }`}
+                >
+                  <span>
+                    {event.officialName} ({totalTeams})
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {/* 4 Event-Wise Live Summary Cards */}
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              {eventBreakdown.map(
+                ({
+                  event,
+                  totalTeams,
+                  totalParticipants,
+                  verified,
+                  pending,
+                  abstracts,
+                }) => {
+                  const isActive = eventFilter === event.officialName;
+                  return (
+                    <button
+                      key={event.slug}
+                      type="button"
+                      onClick={() =>
+                        setEventFilter(isActive ? 'ALL' : event.officialName)
+                      }
+                      className={`mc-panel cursor-pointer p-3.5 text-left transition-all ${
+                        isActive
+                          ? 'ring-2 ring-[#f6bd58] bg-[#2f1d10]'
+                          : 'hover:bg-[#2a1a0f]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="px text-[8px] uppercase"
+                          style={{ color: event.accent }}
+                        >
+                          {event.number}
+                        </span>
+                        <span className="px text-[8px] text-[#f6bd58]">
+                          {isActive ? 'ACTIVE' : 'FILTER'}
+                        </span>
+                      </div>
+                      <h3 className="px mt-1.5 text-[10px] leading-relaxed text-white">
+                        {event.officialName}
+                      </h3>
+                      <p className="mt-2 text-[26px] leading-none text-white">
+                        {totalTeams} {totalTeams === 1 ? 'Team' : 'Teams'}
+                      </p>
+                      <p className="mt-1 text-[19px] text-gray-300">
+                        {totalParticipants} Players · {verified} Verified · {pending} Pending
+                      </p>
+                      {event.requiresAbstract && (
+                        <p className="mt-1 text-[18px] text-[#55ffff]">
+                          Abstracts Uploaded: {abstracts}
+                        </p>
+                      )}
+                    </button>
+                  );
+                }
+              )}
+            </div>
+          </McCard>
+
+          {/* 4 Live Scoped KPI Cards (Updates for Overall OR Selected Event) */}
           <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <McCard title="Teams & Colleges" accent={ACCENT_COLORS.team} delay={0.05}>
-              <p className="mc-value text-[28px] text-white">{stats.total_teams} Teams</p>
+            <McCard
+              title={eventFilter === 'ALL' ? 'Overall Teams' : `${eventFilter} Teams`}
+              accent={ACCENT_COLORS.team}
+              delay={0.08}
+            >
+              <p className="mc-value text-[28px] text-white">
+                {activeStats.total_teams} Teams
+              </p>
               <p className="mt-2 text-[20px] text-gray-300">
-                {stats.total_participants} Participants • {stats.colleges_count} Colleges
+                {activeStats.total_participants} Participants • {activeStats.colleges_count} Colleges
               </p>
             </McCard>
 
-            <McCard title="Payment Status" accent={ACCENT_COLORS.payment} delay={0.1}>
+            <McCard title="Payment Status" accent={ACCENT_COLORS.payment} delay={0.12}>
               <p className="mc-value text-[28px] text-[#7dea2b]">
-                {stats.verified_count} Verified
+                {activeStats.verified_count} Verified
               </p>
               <p className="mt-2 text-[20px] text-gray-300">
-                {stats.pending_count} Pending • {stats.rejected_count} Rejected
+                {activeStats.pending_count} Pending • {activeStats.rejected_count} Rejected
               </p>
             </McCard>
 
-            <McCard title="Reach &amp; Campuses" accent={ACCENT_COLORS.roster} delay={0.15}>
+            <McCard title="Reach & Campuses" accent={ACCENT_COLORS.roster} delay={0.16}>
               <p className="mc-value text-[28px] text-[#ffd966]">
-                {stats.states_count} States
+                {activeStats.states_count} States
               </p>
               <p className="mt-2 text-[20px] text-gray-300">
-                {stats.colleges_count} Colleges Represented
+                {activeStats.colleges_count} Colleges Represented
               </p>
             </McCard>
 
-            <McCard title="Uploaded Assets" accent={ACCENT_COLORS.member} delay={0.2}>
+            <McCard title="Receipts & Abstracts" accent={ACCENT_COLORS.member} delay={0.2}>
               <p className="mc-value text-[28px] text-[#7fb8ff]">
-                {stats.with_receipt_count} Receipts
+                {activeStats.with_receipt_count} Receipts
               </p>
               <p className="mt-2 text-[20px] text-gray-300">
-                {stats.with_ppt_count} PPTs • {stats.with_video_count} Videos
+                {activeStats.with_ppt_count} Abstracts / PPTs • {activeStats.with_video_count} Videos
               </p>
             </McCard>
           </div>
 
           {/* Search & Filters Card */}
           <McCard
-            title="Search & Filter Teams"
+            title={
+              eventFilter === 'ALL'
+                ? 'Search & Filter All Teams'
+                : `Search & Filter — ${eventFilter}`
+            }
             accent={ACCENT_COLORS.submission}
             delay={0.22}
             className="mb-6"
             action={
               <span className="mc-badge dark">
-                Showing {filteredTeams.length} of {teams.length}
+                Showing {filteredTeams.length} of {eventScopedTeams.length}
               </span>
             }
           >
@@ -1119,7 +1312,7 @@ export default function Admin() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search Team ID, Name, College, UTR, Member Name, Email or Mobile..."
+                    placeholder="Search Team ID, Name, Event, College, UTR, Member Name, Email or Mobile..."
                     className="mc-input icon-l pr-12"
                   />
                   {searchQuery && (
@@ -1190,7 +1383,9 @@ export default function Admin() {
               <p className="mt-3 text-[23px] text-gray-300">
                 {teams.length === 0
                   ? 'New team registrations will appear here automatically.'
-                  : 'No teams match your current search or filter settings.'}
+                  : eventFilter !== 'ALL' && eventScopedTeams.length === 0
+                    ? `No teams have registered for ${eventFilter} yet.`
+                    : 'No teams match your current search or filter settings.'}
               </p>
               {teams.length > 0 && (
                 <button
@@ -1198,10 +1393,11 @@ export default function Admin() {
                   onClick={() => {
                     setSearchQuery('');
                     setPaymentFilter('ALL');
+                    setEventFilter('ALL');
                   }}
                   className="mc-btn sm blue mt-5"
                 >
-                  Reset Filters
+                  Reset All Filters
                 </button>
               )}
             </div>
@@ -1211,6 +1407,8 @@ export default function Admin() {
                 const players = team.players || [];
                 const lead = players.find((p) => p.is_leader || p.role === 'lead') || players[0];
                 const receiptThumb = resolveImageUrl(team.receipt_url);
+                const matchedEv = getEventBySlug(team.theme);
+                const abstractLink = team.abstract_url || team.ppt_link;
 
                 return (
                   <McCard
@@ -1229,8 +1427,11 @@ export default function Admin() {
                     }
                   >
                     <div className="space-y-4">
-                      {/* Status Badges */}
+                      {/* Status & Event Badges */}
                       <div className="flex flex-wrap gap-2">
+                        <span className="mc-badge blue">
+                          {matchedEv ? matchedEv.officialName : team.theme || 'Unassigned Event'}
+                        </span>
                         <span className={`mc-badge ${getStatusBadgeClass(team.verification_status)}`}>
                           Pay: {team.verification_status}
                         </span>
@@ -1238,7 +1439,7 @@ export default function Admin() {
                           Size: {players.length || team.size}
                         </span>
                         {team.allotted_lab && (
-                          <span className="mc-badge blue">Lab: {team.allotted_lab}</span>
+                          <span className="mc-badge dark">Lab: {team.allotted_lab}</span>
                         )}
                       </div>
 
@@ -1266,7 +1467,7 @@ export default function Admin() {
                         </div>
                       </div>
 
-                      {/* Quick Preview Strip for Receipt + Links + Roster Avatars */}
+                      {/* Quick Preview Strip for Receipt + Abstract/Links */}
                       <div className="mc-panel flex flex-wrap items-center justify-between gap-3 p-3">
                         <div className="flex flex-wrap items-center gap-2">
                           {receiptThumb ? (
@@ -1287,15 +1488,17 @@ export default function Admin() {
                             <span className="text-[19px] text-gray-500">No Receipt</span>
                           )}
 
-                          {team.ppt_link && (
+                          {abstractLink && (
                             <a
-                              href={team.ppt_link}
+                              href={abstractLink}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="mc-btn xs blue"
                             >
                               <FileText size={13} />
-                              <span>PPT</span>
+                              <span>
+                                {matchedEv?.requiresAbstract ? 'Abstract' : 'PPT'}
+                              </span>
                             </a>
                           )}
 
@@ -1526,7 +1729,7 @@ export default function Admin() {
                 </section>
               </div>
 
-              {/* 3. Presentation & Submission Links */}
+              {/* 3. Abstract / Submission Links */}
               <section
                 className="mc-card"
                 style={{ '--accent': ACCENT_COLORS.submission } as React.CSSProperties}
@@ -1534,21 +1737,33 @@ export default function Admin() {
                 <div className="mc-card-bar" />
                 <div className="p-4 sm:p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="px mc-title text-xs text-white">Presentation &amp; Submission Links</h3>
+                    <h3 className="px mc-title text-xs text-white">
+                      {getEventBySlug(selectedTeam.theme)?.requiresAbstract
+                        ? 'Innovation Challenge Abstract & Submissions'
+                        : 'Presentation & Submission Links'}
+                    </h3>
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <span className="mc-label">Presentation PPT Link</span>
-                      {selectedTeam.ppt_link ? (
+                      <span className="mc-label">
+                        {getEventBySlug(selectedTeam.theme)?.requiresAbstract
+                          ? 'Uploaded Project Abstract'
+                          : 'Presentation PPT Link'}
+                      </span>
+                      {selectedTeam.abstract_url || selectedTeam.ppt_link ? (
                         <a
-                          href={selectedTeam.ppt_link}
+                          href={selectedTeam.abstract_url || selectedTeam.ppt_link}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="mc-btn sm blue block"
                         >
                           <FileText size={14} />
-                          <span>Open Presentation PPT ↗</span>
+                          <span>
+                            {getEventBySlug(selectedTeam.theme)?.requiresAbstract
+                              ? 'Open Uploaded Abstract ↗'
+                              : 'Open Presentation PPT ↗'}
+                          </span>
                         </a>
                       ) : (
                         <p className="mc-value text-gray-500">Not submitted</p>
