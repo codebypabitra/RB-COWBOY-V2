@@ -1,61 +1,142 @@
 /**
- * ROBOMANIA 2K27 — Google Apps Script Backend (Google Sheets + Google Drive)
+ * ============================================================================
+ * ROBOMANIA 2K27 — Event-Wise Google Apps Script Backend (Sheets + Drive)
+ * Parala Maharaja Engineering College (PMEC), Berhampur — Robostreaks Club
+ * ============================================================================
  *
- * Deploy as Web App:
- *   Execute as: Me
- *   Who has access: Anyone
+ * DEPLOYMENT STEPS:
+ *   1. Open your Google Sheet -> Extensions -> Apps Script.
+ *   2. Paste this ENTIRE file into Code.gs and Save (Ctrl+S).
+ *   3. Run `setupEventSheets()` once from the editor toolbar to create all
+ *      event-wise sheets & Drive folders and grant permissions.
+ *   4. Click Deploy -> New deployment -> Web app:
+ *        - Execute as: Me
+ *        - Who has access: Anyone
+ *   5. Copy the Web App URL into `.env` (or Vercel Env Vars):
+ *        VITE_GAS_WEB_APP_URL=https://script.google.com/macros/s/.../exec
  *
- * Copy the Web App URL into your Vercel / .env environment variable:
- *   VITE_GAS_WEB_APP_URL=https://script.google.com/macros/s/.../exec
+ * EVENT-WISE REGISTRATION ACTIONS:
+ *   - registerRoboRace             -> Robo Race (NO abstract)
+ *   - registerLineFollower         -> Line Follower (NO abstract)
+ *   - registerRoboSumo             -> Robo Sumo (NO abstract)
+ *   - registerInnovationChallenge  -> The Innovation Challenge (Abstract REQUIRED)
+ *   - registerEventTeam            -> Auto-routes by event_slug / event_name / theme
+ *   - registerTeam                 -> Backwards-compatible alias for registerEventTeam
+ * ============================================================================
  */
 
 const CONFIG = {
-  // Optional: Paste a specific Google Drive Folder ID here, or leave blank to auto-create "ROBOMANIA2K27_Uploads"
+  // Optional: Paste a specific Google Drive Folder ID, or leave blank to auto-create ROOT_FOLDER_NAME
   DRIVE_FOLDER_ID: '',
   ROOT_FOLDER_NAME: 'ROBOMANIA2K27_Uploads',
-  EVENT_NAME: 'ROBOMANIA 2K27',
-  THEME_NAME: 'Technology, Robotics, Innovation, Coding, Engineering and Hackathons',
+  FEST_NAME: 'ROBOMANIA 2K27',
+  HOST_INSTITUTE: 'Parala Maharaja Engineering College (PMEC), Berhampur',
   SESSION_TTL_MS: 7 * 24 * 60 * 60 * 1000, // 7 days
-  RESET_TTL_MS: 60 * 60 * 1000, // 1 hour
-  // Default passkey for /admin organizer console (or set Script Property "ADMIN_PASSKEY" in Apps Script settings)
+  // Default passkey for /admin console (or set Script Property "ADMIN_PASSKEY" in Apps Script)
   ADMIN_PASSKEY: 'ROBOMANIA2K27_ADMIN',
 };
 
-const SHEETS = {
+/**
+ * Official Event-Wise Registry — ONLY The Innovation Challenge requires an abstract upload.
+ */
+const EVENT_REGISTRY = {
+  'robo-race': {
+    slug: 'robo-race',
+    officialName: 'Robo Race',
+    code: 'RR',
+    sheetName: 'Event_RoboRace',
+    driveSubfolder: 'Robo_Race',
+    venue: 'Activity Ground, In Front of Canara Bank, PMEC Berhampur',
+    feeInr: 150,
+    minMembers: 2,
+    maxMembers: 5,
+    requiresAbstract: false,
+    aliases: ['robo-race', 'roborace', 'robo race'],
+  },
+  'line-follower': {
+    slug: 'line-follower',
+    officialName: 'Line Follower',
+    code: 'LF',
+    sheetName: 'Event_LineFollower',
+    driveSubfolder: 'Line_Follower',
+    venue: 'Robostreaks Club, PMEC, Berhampur',
+    feeInr: 150,
+    minMembers: 2,
+    maxMembers: 5,
+    requiresAbstract: false,
+    aliases: ['line-follower', 'linefollower', 'line follower'],
+  },
+  'robo-sumo': {
+    slug: 'robo-sumo',
+    officialName: 'Robo Sumo',
+    code: 'RS',
+    sheetName: 'Event_RoboSumo',
+    driveSubfolder: 'Robo_Sumo',
+    venue: 'Activity Ground, In Front of Canara Bank, PMEC Berhampur',
+    feeInr: 150,
+    minMembers: 2,
+    maxMembers: 5,
+    requiresAbstract: false,
+    aliases: ['robo-sumo', 'robosumo', 'robo sumo'],
+  },
+  'the-innovation-challenge': {
+    slug: 'the-innovation-challenge',
+    officialName: 'The Innovation Challenge',
+    code: 'IC',
+    sheetName: 'Event_InnovationChallenge',
+    driveSubfolder: 'The_Innovation_Challenge',
+    venue: 'Main Academic Building (Room - 110)',
+    feeInr: 150,
+    minMembers: 2,
+    maxMembers: 5,
+    requiresAbstract: true,
+    aliases: [
+      'the-innovation-challenge',
+      'innovation-challenge',
+      'the innovation challenge',
+      'innovation challenge',
+    ],
+  },
+};
+
+const MASTER_SHEETS = {
   TEAMS: 'Teams',
   MEMBERS: 'Members',
   SESSIONS: 'Sessions',
-  RESETS: 'ResetTokens',
   INQUIRIES: 'Inquiries',
 };
 
+// Master Teams sheet (used by /admin for overall + event-wise workbench)
 const TEAM_HEADERS = [
   'team_id',
+  'event_slug',
+  'theme',
   'team_name',
   'college',
   'city',
   'state',
   'team_size',
-  'theme',
-  'ppt_link',
+  'fee_inr',
+  'venue',
   'abstract_url',
+  'ppt_link',
   'video_link',
   'payment_transaction_id',
   'receipt_url',
   'receipt_file_id',
   'team_logo_url',
-  'password_hash',
-  'password_salt',
-  'round_1_passed',
   'allotted_lab',
   'verification_status',
   'created_at',
   'updated_at',
 ];
 
+// Master Members sheet (every participant across events, linked via team_id + event_slug)
 const MEMBER_HEADERS = [
   'member_id',
   'team_id',
+  'event_slug',
+  'event_name',
   'role',
   'name',
   'email',
@@ -64,6 +145,61 @@ const MEMBER_HEADERS = [
   'is_leader',
   'profile_url',
   'status',
+  'created_at',
+  'updated_at',
+];
+
+// Dedicated Event Sheet columns for Robo Race, Line Follower, Robo Sumo (NO abstract column!)
+const STANDARD_EVENT_SHEET_HEADERS = [
+  'team_id',
+  'team_name',
+  'college',
+  'city',
+  'state',
+  'team_size',
+  'lead_name',
+  'lead_email',
+  'lead_phone',
+  'lead_gender',
+  'member_1',
+  'member_2',
+  'member_3',
+  'member_4',
+  'payment_transaction_id',
+  'fee_inr',
+  'receipt_url',
+  'receipt_file_id',
+  'venue',
+  'allotted_lab',
+  'verification_status',
+  'created_at',
+  'updated_at',
+];
+
+// Dedicated Event Sheet columns for The Innovation Challenge (INCLUDES abstract_url!)
+const INNOVATION_EVENT_SHEET_HEADERS = [
+  'team_id',
+  'team_name',
+  'college',
+  'city',
+  'state',
+  'team_size',
+  'lead_name',
+  'lead_email',
+  'lead_phone',
+  'lead_gender',
+  'member_1',
+  'member_2',
+  'member_3',
+  'member_4',
+  'abstract_url',
+  'payment_transaction_id',
+  'fee_inr',
+  'receipt_url',
+  'receipt_file_id',
+  'venue',
+  'allotted_lab',
+  'verification_status',
   'created_at',
   'updated_at',
 ];
@@ -78,15 +214,6 @@ const SESSION_HEADERS = [
   'created_at',
 ];
 
-const RESET_HEADERS = [
-  'token',
-  'team_id',
-  'email',
-  'expires_at',
-  'used',
-  'created_at',
-];
-
 const INQUIRY_HEADERS = [
   'inquiry_id',
   'name',
@@ -96,11 +223,16 @@ const INQUIRY_HEADERS = [
   'created_at',
 ];
 
+/* ============================================================================
+ * HTTP ENTRYPOINTS
+ * ========================================================================== */
+
 function doGet() {
   return jsonOut({
     success: true,
-    service: CONFIG.EVENT_NAME + ' API Service',
+    service: CONFIG.FEST_NAME + ' Event-Wise Registration API',
     status: 'online',
+    events: getEventsPublicConfig(),
     timestamp: new Date().toISOString(),
   });
 }
@@ -113,59 +245,51 @@ function doPost(e) {
 
     switch (action) {
       case 'health':
-        return jsonOut({ success: true, status: 'online' });
+        return jsonOut({
+          success: true,
+          status: 'online',
+          version: '2.0-event-wise',
+          events: getEventsPublicConfig(),
+        });
+
+      case 'getEventsConfig':
+        return jsonOut({
+          success: true,
+          data: { events: getEventsPublicConfig() },
+        });
+
+      // File uploads to Google Drive
       case 'uploadImage':
-        return jsonOut({ success: true, data: handleUploadImage(body) });
+        return jsonOut({ success: true, data: handleUploadFile(body, false) });
+      case 'uploadAbstract':
+        return jsonOut({ success: true, data: handleUploadFile(body, true) });
+
+      // Dedicated Event-Wise Registration Functions
+      case 'registerRoboRace':
+        return withLock(function () {
+          return jsonOut({ success: true, data: handleRegisterRoboRace(body) });
+        });
+      case 'registerLineFollower':
+        return withLock(function () {
+          return jsonOut({ success: true, data: handleRegisterLineFollower(body) });
+        });
+      case 'registerRoboSumo':
+        return withLock(function () {
+          return jsonOut({ success: true, data: handleRegisterRoboSumo(body) });
+        });
+      case 'registerInnovationChallenge':
+        return withLock(function () {
+          return jsonOut({ success: true, data: handleRegisterInnovationChallenge(body) });
+        });
+
+      // Unified & Backwards-Compatible Registration Routers
+      case 'registerEventTeam':
       case 'registerTeam':
         return withLock(function () {
-          return jsonOut({ success: true, data: handleRegisterTeam(body) });
+          return jsonOut({ success: true, data: handleRegisterEventTeam(body) });
         });
-      case 'login':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleLogin(body) });
-        });
-      case 'logout':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleLogout(body) });
-        });
-      case 'getDashboard':
-        return jsonOut({ success: true, data: handleGetDashboard(body) });
-      case 'updateTeamInfo':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleUpdateTeamInfo(body) });
-        });
-      case 'updateSubmission':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleUpdateSubmission(body) });
-        });
-      case 'updateMember':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleUpdateMember(body) });
-        });
-      case 'updateProfilePicture':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleUpdateProfilePicture(body) });
-        });
-      case 'addMember':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleAddMember(body) });
-        });
-      case 'removeMember':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleRemoveMember(body) });
-        });
-      case 'changePassword':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleChangePassword(body) });
-        });
-      case 'forgotPassword':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleForgotPassword(body) });
-        });
-      case 'resetPassword':
-        return withLock(function () {
-          return jsonOut({ success: true, data: handleResetPassword(body) });
-        });
+
+      // Admin Console Endpoints (Overall + Event-Wise)
       case 'adminLogin':
         return withLock(function () {
           return jsonOut({ success: true, data: handleAdminLogin(body) });
@@ -176,6 +300,8 @@ function doPost(e) {
         });
       case 'adminGetAllData':
         return jsonOut({ success: true, data: handleAdminGetAllData(body) });
+      case 'adminGetEventData':
+        return jsonOut({ success: true, data: handleAdminGetEventData(body) });
       case 'adminUpdateTeam':
         return withLock(function () {
           return jsonOut({ success: true, data: handleAdminUpdateTeam(body) });
@@ -184,10 +310,13 @@ function doPost(e) {
         return withLock(function () {
           return jsonOut({ success: true, data: handleAdminDeleteTeam(body) });
         });
+
+      // Contact Inquiries
       case 'submitContact':
         return withLock(function () {
           return jsonOut({ success: true, data: handleSubmitContact(body) });
         });
+
       default:
         return jsonOut({ success: false, message: 'Unknown action: ' + action });
     }
@@ -200,150 +329,427 @@ function doPost(e) {
 }
 
 /**
- * Run this once manually in the Apps Script editor to initialize all tabs & Drive folders.
+ * Run this once manually in the Apps Script editor to initialize all Master + Event sheets and Drive folders.
  */
-function setupSheets() {
+function setupEventSheets() {
   ensureAllSheets();
-  getOrCreateUploadFolder('receipts');
-  getOrCreateUploadFolder('avatars');
-  getOrCreateUploadFolder('abstracts');
+  getOrCreateUploadFolder('receipts', 'robo-race');
+  getOrCreateUploadFolder('receipts', 'line-follower');
+  getOrCreateUploadFolder('receipts', 'robo-sumo');
+  getOrCreateUploadFolder('receipts', 'the-innovation-challenge');
+  getOrCreateUploadFolder('abstracts', 'the-innovation-challenge');
 }
 
-function withLock(fn) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    return fn();
-  } finally {
-    lock.releaseLock();
+// Backwards-compatible alias for setupEventSheets
+function setupSheets() {
+  setupEventSheets();
+}
+
+/* ============================================================================
+ * DEDICATED EVENT-WISE REGISTRATION HANDLERS
+ * ========================================================================== */
+
+/** Event 01: Robo Race — NO abstract required */
+function handleRegisterRoboRace(body) {
+  return registerSquadForEvent(EVENT_REGISTRY['robo-race'], body);
+}
+
+/** Event 02: Line Follower — NO abstract required */
+function handleRegisterLineFollower(body) {
+  return registerSquadForEvent(EVENT_REGISTRY['line-follower'], body);
+}
+
+/** Event 03: Robo Sumo — NO abstract required */
+function handleRegisterRoboSumo(body) {
+  return registerSquadForEvent(EVENT_REGISTRY['robo-sumo'], body);
+}
+
+/** Event 04: The Innovation Challenge — Abstract upload REQUIRED */
+function handleRegisterInnovationChallenge(body) {
+  return registerSquadForEvent(EVENT_REGISTRY['the-innovation-challenge'], body);
+}
+
+/** Unified router that resolves eventConfig from event_slug, event_name, or theme */
+function handleRegisterEventTeam(body) {
+  var rawEvent = body.event_slug || body.event_name || body.theme || '';
+  var eventConfig = resolveEventConfig(rawEvent);
+  if (!eventConfig) {
+    throw new Error(
+      'Invalid or missing event selection. Please choose Robo Race, Line Follower, Robo Sumo, or The Innovation Challenge.'
+    );
   }
+  return registerSquadForEvent(eventConfig, body);
 }
 
-function jsonOut(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
-    ContentService.MimeType.JSON
-  );
-}
+/**
+ * Core Event-Wise Registration Engine:
+ *   - Strict event-scoped validation (abstract ONLY for The Innovation Challenge)
+ *   - Per-event uniqueness checks (same student/team CAN register across multiple different events,
+ *     but cannot double-register inside the same event)
+ *   - Writes to BOTH the dedicated event sheet (Event_<Name>) AND Master Teams/Members sheets
+ */
+function registerSquadForEvent(eventConfig, body) {
+  var tabs = ensureAllSheets();
+  var eventSheet = tabs.events[eventConfig.slug];
+  var eventHeaders = getHeadersForEvent(eventConfig);
 
-function getSs() {
-  return SpreadsheetApp.getActiveSpreadsheet();
-}
+  var teamName = String(body.team_name || '').trim();
+  var college = String(body.college || '').trim();
+  var city = String(body.city || '').trim();
+  var state = String(body.state || 'Odisha').trim() || 'Odisha';
+  var txId = String(body.payment_transaction_id || '').trim();
+  var receiptUrl = String(body.receipt_url || '').trim();
+  var receiptFileId = String(body.receipt_file_id || extractDriveFileId(receiptUrl) || '').trim();
+  var videoLink = String(body.video_link || '').trim();
+  var players = Array.isArray(body.players) ? body.players : [];
 
-function ensureSheet(name, headers) {
-  var ss = getSs();
-  var sheet = ss.getSheetByName(name);
-  if (!sheet) {
-    sheet = ss.insertSheet(name);
-    sheet.appendRow(headers);
-    sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-  } else if (sheet.getLastRow() === 0) {
-    sheet.appendRow(headers);
-    sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+  // 1. Core Team Field Validations
+  if (teamName.length < 3 || teamName.length > 30) {
+    throw new Error('Team name must be between 3 and 30 characters.');
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9 ._'-]*$/.test(teamName)) {
+    throw new Error("Team name contains invalid characters. Use letters, numbers, spaces, . _ ' - only.");
+  }
+  if (college.length < 3) {
+    throw new Error('Please enter your full college / institution name.');
+  }
+  if (city.length < 2) {
+    throw new Error('Please enter a valid city.');
+  }
+  if (state.length < 2) {
+    throw new Error('Please enter a valid state.');
+  }
+
+  // 2. Payment Validations
+  if (txId.length < 6) {
+    throw new Error('Please enter a valid Payment Transaction ID / UTR (at least 6 characters).');
+  }
+  if (!receiptUrl || !/^https?:\/\/.+/i.test(receiptUrl)) {
+    throw new Error('Payment screenshot upload is required.');
+  }
+
+  // 3. STRICT Event-Scoped Abstract Rule:
+  //    ONLY The Innovation Challenge requires/stores an abstract upload.
+  //    Robo Race, Line Follower, and Robo Sumo NEVER require or validate any abstract!
+  var rawAbstractUrl = String(body.abstract_url || body.ppt_link || '').trim();
+  var finalAbstractUrl = '';
+  if (eventConfig.requiresAbstract) {
+    if (!rawAbstractUrl) {
+      throw new Error('Project Abstract upload is required for The Innovation Challenge.');
+    }
+    if (!/^https?:\/\/.+/i.test(rawAbstractUrl)) {
+      throw new Error('Uploaded Project Abstract URL is invalid. Please re-upload your abstract file.');
+    }
+    finalAbstractUrl = rawAbstractUrl;
   } else {
-    var lastCol = sheet.getLastColumn();
-    if (lastCol > 0) {
-      var existingHeaders = sheet
-        .getRange(1, 1, 1, lastCol)
-        .getValues()[0]
-        .map(function (h) {
-          return String(h).trim();
-        });
-      for (var c = existingHeaders.length - 1; c >= 0; c--) {
-        if (existingHeaders[c] === 'abstract' && headers.indexOf('abstract') === -1) {
-          sheet.deleteColumn(c + 1);
-        }
+    // Explicitly ignore abstract for non-Innovation events so no stale value leaks
+    finalAbstractUrl = '';
+  }
+
+  // 4. Squad Member Count & Field Validations
+  if (players.length < eventConfig.minMembers || players.length > eventConfig.maxMembers) {
+    throw new Error(
+      eventConfig.officialName +
+        ' requires ' +
+        eventConfig.minMembers +
+        ' to ' +
+        eventConfig.maxMembers +
+        ' squad members.'
+    );
+  }
+
+  var emailRe = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+  var phoneRe = /^[6-9]\d{9}$/;
+  var cleanPlayers = [];
+  var batchEmails = {};
+  var batchPhones = {};
+
+  for (var p = 0; p < players.length; p++) {
+    var pl = players[p] || {};
+    var pName = String(pl.name || '').trim();
+    var pEmail = String(pl.email || '').trim().toLowerCase();
+    var pPhone = String(pl.phone || '').replace(/\D/g, '').slice(-10);
+    var pGender = normalizeGender(pl.gender);
+    var label = p === 0 ? 'Team Lead' : 'Member ' + p;
+
+    if (pName.length < 3) {
+      throw new Error(label + ' must have a valid full name (at least 3 characters).');
+    }
+    if (!emailRe.test(pEmail)) {
+      throw new Error(label + ' must have a valid email address.');
+    }
+    if (!phoneRe.test(pPhone)) {
+      throw new Error(label + ' must have a valid 10-digit Indian mobile number.');
+    }
+    if (batchEmails[pEmail]) {
+      throw new Error('Duplicate email "' + pEmail + '" found within your squad.');
+    }
+    if (batchPhones[pPhone]) {
+      throw new Error('Duplicate mobile "' + pPhone + '" found within your squad.');
+    }
+    batchEmails[pEmail] = true;
+    batchPhones[pPhone] = true;
+
+    cleanPlayers.push({
+      role: p === 0 ? 'lead' : 'm' + p,
+      name: pName,
+      email: pEmail,
+      phone: pPhone,
+      gender: pGender,
+      is_leader: p === 0,
+    });
+  }
+
+  // 5. Per-Event Duplicate Checks (scoped ONLY to this event so teams can join multiple events!)
+  var existingMasterTeams = sheetToObjects(tabs.teams);
+  var existingMasterMembers = sheetToObjects(tabs.members);
+  var sameEventTeamIds = {};
+  var lowTeam = teamName.toLowerCase();
+  var lowTx = txId.toLowerCase();
+
+  for (var t = 0; t < existingMasterTeams.length; t++) {
+    var row = existingMasterTeams[t];
+    var rowEvent = resolveEventConfig(row.event_slug || row.theme);
+    if (!rowEvent || rowEvent.slug !== eventConfig.slug) continue;
+
+    sameEventTeamIds[String(row.team_id)] = true;
+
+    if (String(row.team_name || '').trim().toLowerCase() === lowTeam) {
+      throw new Error(
+        'Team name "' + teamName + '" is already registered in ' + eventConfig.officialName + '.'
+      );
+    }
+    if (String(row.payment_transaction_id || '').trim().toLowerCase() === lowTx) {
+      throw new Error(
+        'Transaction ID / UTR "' + txId + '" has already been used in ' + eventConfig.officialName + '.'
+      );
+    }
+  }
+
+  var usedEventEmails = {};
+  var usedEventPhones = {};
+  for (var m = 0; m < existingMasterMembers.length; m++) {
+    var mem = existingMasterMembers[m];
+    var memEventSlug = String(mem.event_slug || '').trim();
+    var belongsToThisEvent =
+      memEventSlug === eventConfig.slug || sameEventTeamIds[String(mem.team_id)];
+    if (!belongsToThisEvent) continue;
+
+    var memEmail = String(mem.email || '').trim().toLowerCase();
+    var memPhone = String(mem.phone || '').trim();
+    if (memEmail) usedEventEmails[memEmail] = true;
+    if (memPhone) usedEventPhones[memPhone] = true;
+  }
+
+  for (var k = 0; k < cleanPlayers.length; k++) {
+    if (usedEventEmails[cleanPlayers[k].email]) {
+      throw new Error(
+        'Email "' +
+          cleanPlayers[k].email +
+          '" is already registered in ' +
+          eventConfig.officialName +
+          '.'
+      );
+    }
+    if (usedEventPhones[cleanPlayers[k].phone]) {
+      throw new Error(
+        'Mobile "' +
+          cleanPlayers[k].phone +
+          '" is already registered in ' +
+          eventConfig.officialName +
+          '.'
+      );
+    }
+  }
+
+  // 6. Generate Event-Specific Sequential Team ID (e.g. RM27-RR-0001, RM27-IC-0001)
+  var existingEventRows = sheetToObjects(eventSheet);
+  var maxSeq = 0;
+  var scanList = existingEventRows.concat(existingMasterTeams);
+  for (var idx = 0; idx < scanList.length; idx++) {
+    var tidStr = String(scanList[idx].team_id || '');
+    if (tidStr.indexOf('RM27-' + eventConfig.code + '-') === 0) {
+      var match = tidStr.match(/(\d+)$/);
+      if (match) {
+        var num = parseInt(match[1], 10);
+        if (num > maxSeq) maxSeq = num;
       }
     }
   }
-  return sheet;
-}
+  var nextSeq = Math.max(existingEventRows.length, maxSeq) + 1;
+  var teamId = 'RM27-' + eventConfig.code + '-' + ('0000' + nextSeq).slice(-4);
+  var now = new Date().toISOString();
 
-function ensureAllSheets() {
+  // 7. Write to Master Teams Sheet
+  appendObjectRow(tabs.teams, TEAM_HEADERS, {
+    team_id: teamId,
+    event_slug: eventConfig.slug,
+    theme: eventConfig.officialName,
+    team_name: teamName,
+    college: college,
+    city: city,
+    state: state,
+    team_size: cleanPlayers.length,
+    fee_inr: eventConfig.feeInr,
+    venue: eventConfig.venue,
+    abstract_url: finalAbstractUrl,
+    ppt_link: finalAbstractUrl,
+    video_link: videoLink,
+    payment_transaction_id: txId,
+    receipt_url: receiptUrl,
+    receipt_file_id: receiptFileId,
+    team_logo_url: '',
+    allotted_lab: '',
+    verification_status: 'PENDING',
+    created_at: now,
+    updated_at: now,
+  });
+
+  // 8. Write to Master Members Sheet
+  for (var c = 0; c < cleanPlayers.length; c++) {
+    var player = cleanPlayers[c];
+    var memberId = teamId + '-' + (c === 0 ? 'LEAD' : 'M' + c);
+    appendObjectRow(tabs.members, MEMBER_HEADERS, {
+      member_id: memberId,
+      team_id: teamId,
+      event_slug: eventConfig.slug,
+      event_name: eventConfig.officialName,
+      role: player.role,
+      name: player.name,
+      email: player.email,
+      phone: player.phone,
+      gender: player.gender,
+      is_leader: player.is_leader,
+      profile_url: '',
+      status: 'ACTIVE',
+      created_at: now,
+      updated_at: now,
+    });
+  }
+
+  // 9. Write to Dedicated Event-Wise Sheet (Event_RoboRace / Event_LineFollower / Event_RoboSumo / Event_InnovationChallenge)
+  var lead = cleanPlayers[0];
+  var fmtMem = function (mObj) {
+    if (!mObj) return '';
+    return mObj.name + ' | ' + mObj.phone + ' | ' + mObj.email + ' (' + mObj.gender + ')';
+  };
+  var eventRowObj = {
+    team_id: teamId,
+    team_name: teamName,
+    college: college,
+    city: city,
+    state: state,
+    team_size: cleanPlayers.length,
+    lead_name: lead.name,
+    lead_email: lead.email,
+    lead_phone: lead.phone,
+    lead_gender: lead.gender,
+    member_1: fmtMem(cleanPlayers[1]),
+    member_2: fmtMem(cleanPlayers[2]),
+    member_3: fmtMem(cleanPlayers[3]),
+    member_4: fmtMem(cleanPlayers[4]),
+    payment_transaction_id: txId,
+    fee_inr: eventConfig.feeInr,
+    receipt_url: receiptUrl,
+    receipt_file_id: receiptFileId,
+    venue: eventConfig.venue,
+    allotted_lab: '',
+    verification_status: 'PENDING',
+    created_at: now,
+    updated_at: now,
+  };
+  if (eventConfig.requiresAbstract) {
+    eventRowObj.abstract_url = finalAbstractUrl;
+  }
+  appendObjectRow(eventSheet, eventHeaders, eventRowObj);
+
   return {
-    teams: ensureSheet(SHEETS.TEAMS, TEAM_HEADERS),
-    members: ensureSheet(SHEETS.MEMBERS, MEMBER_HEADERS),
-    sessions: ensureSheet(SHEETS.SESSIONS, SESSION_HEADERS),
-    resets: ensureSheet(SHEETS.RESETS, RESET_HEADERS),
-    inquiries: ensureSheet(SHEETS.INQUIRIES, INQUIRY_HEADERS),
+    team_id: teamId,
+    team_name: teamName,
+    event_slug: eventConfig.slug,
+    event_name: eventConfig.officialName,
+    sheet_name: eventConfig.sheetName,
+    venue: eventConfig.venue,
+    fee_inr: eventConfig.feeInr,
+    abstract_url: finalAbstractUrl,
+    message:
+      'Registration successful for ' +
+      eventConfig.officialName +
+      '! Squad: ' +
+      teamName +
+      ' (ID: ' +
+      teamId +
+      ')',
   };
 }
 
-function sheetToObjects(sheet) {
-  var lastRow = sheet.getLastRow();
-  var lastCol = sheet.getLastColumn();
-  if (lastRow < 2 || lastCol < 1) return [];
-  var values = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-  var headers = values[0].map(function (h) {
-    return String(h).trim();
-  });
-  var rows = [];
-  for (var r = 1; r < values.length; r++) {
-    var rowObj = { _row: r + 1 };
-    var hasValue = false;
-    for (var c = 0; c < headers.length; c++) {
-      rowObj[headers[c]] = values[r][c];
-      if (values[r][c] !== '' && values[r][c] !== null) hasValue = true;
-    }
-    if (hasValue) rows.push(rowObj);
-  }
-  return rows;
-}
+/* ============================================================================
+ * GOOGLE DRIVE FILE UPLOADS (RECEIPTS + INNOVATION ABSTRACTS)
+ * ========================================================================== */
 
-function updateRowByHeaders(sheet, rowNumber, headers, patch) {
-  var rowVals = sheet.getRange(rowNumber, 1, 1, headers.length).getValues()[0];
-  for (var c = 0; c < headers.length; c++) {
-    var key = headers[c];
-    if (Object.prototype.hasOwnProperty.call(patch, key)) {
-      rowVals[c] = patch[key];
+function handleUploadFile(body, isAbstractEndpoint) {
+  var base64 = String(body.base64 || '');
+  if (!base64) throw new Error('File payload is empty.');
+  var cleanBase64 = base64.indexOf(',') !== -1 ? base64.split(',')[1] : base64;
+
+  var folderType = isAbstractEndpoint
+    ? 'abstracts'
+    : body.folderType === 'abstracts'
+      ? 'abstracts'
+      : body.folderType === 'receipts'
+        ? 'receipts'
+        : 'avatars';
+
+  // Enforce that abstract uploads belong exclusively to The Innovation Challenge
+  if (folderType === 'abstracts' && body.eventSlug) {
+    var ev = resolveEventConfig(body.eventSlug);
+    if (ev && !ev.requiresAbstract) {
+      throw new Error('Abstract upload is only allowed for The Innovation Challenge.');
     }
   }
-  sheet.getRange(rowNumber, 1, 1, headers.length).setValues([rowVals]);
-}
 
-function appendObjectRow(sheet, headers, obj) {
-  var row = headers.map(function (h) {
-    return Object.prototype.hasOwnProperty.call(obj, h) ? obj[h] : '';
-  });
-  sheet.appendRow(row);
-}
-
-function randomHex(length) {
-  var raw = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  return raw.slice(0, length || 32);
-}
-
-function hashPassword(password, salt) {
-  var bytes = Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA_256,
-    salt + ':' + password,
-    Utilities.Charset.UTF_8
+  var mimeType = String(
+    body.mimeType || (folderType === 'abstracts' ? 'application/pdf' : 'image/webp')
   );
-  return bytes
-    .map(function (b) {
-      var v = (b + 256) % 256;
-      return ('0' + v.toString(16)).slice(-2);
-    })
-    .join('');
-}
+  var defaultExt = folderType === 'abstracts' ? '.pdf' : '.webp';
+  var fileName = String(body.fileName || 'upload_' + Date.now() + defaultExt).replace(
+    /[^A-Za-z0-9._-]/g,
+    '_'
+  );
 
-function normalizeGender(val) {
-  var s = String(val || '').trim().toUpperCase();
-  if (s === 'F' || s === 'FEMALE') return 'F';
-  if (s === 'O' || s === 'OTHER') return 'O';
-  return 'M';
-}
-
-function validatePasswordStrength(pwd) {
-  var s = String(pwd || '');
-  if (s.length < 8) throw new Error('Password must be at least 8 characters');
-  if (!/[A-Za-z]/.test(s) || !/\d/.test(s)) {
-    throw new Error('Password must contain at least one letter and one number');
+  var bytes = Utilities.base64Decode(cleanBase64);
+  if (bytes.length > 10 * 1024 * 1024) {
+    throw new Error('File size exceeds the 10MB limit.');
   }
+
+  var blob = Utilities.newBlob(bytes, mimeType, fileName);
+  var folder = getOrCreateUploadFolder(folderType, body.eventSlug || '');
+  var file = folder.createFile(blob);
+
+  try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (shareErr1) {
+    try {
+      file.setSharing(DriveApp.Access.ANYONE, DriveApp.Permission.VIEW);
+    } catch (shareErr2) {
+      // File remains safely stored in Drive even if workspace blocks public link sharing
+    }
+  }
+
+  var fileId = file.getId();
+  var canonicalDriveUrl = 'https://drive.google.com/file/d/' + fileId + '/view';
+  return {
+    fileId: fileId,
+    fileName: fileName,
+    driveUrl: canonicalDriveUrl,
+    imageUrl:
+      folderType === 'abstracts'
+        ? canonicalDriveUrl
+        : 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w1000',
+  };
 }
 
-function getOrCreateUploadFolder(folderType) {
+function getOrCreateUploadFolder(folderType, eventSlug) {
   var rootFolder = null;
   if (CONFIG.DRIVE_FOLDER_ID) {
     rootFolder = DriveApp.getFolderById(CONFIG.DRIVE_FOLDER_ID);
@@ -353,841 +759,34 @@ function getOrCreateUploadFolder(folderType) {
       ? existing.next()
       : DriveApp.createFolder(CONFIG.ROOT_FOLDER_NAME);
   }
+
   var subName =
     folderType === 'receipts'
       ? 'Payment_Receipts'
       : folderType === 'abstracts'
-        ? 'Project_Abstracts'
-        : 'Member_Avatars';
+        ? 'Innovation_Abstracts'
+        : 'Uploads';
+
   var subs = rootFolder.getFoldersByName(subName);
-  return subs.hasNext() ? subs.next() : rootFolder.createFolder(subName);
+  var targetFolder = subs.hasNext() ? subs.next() : rootFolder.createFolder(subName);
+
+  // Organize Payment Receipts into event-wise subfolders automatically
+  if (folderType === 'receipts' && eventSlug) {
+    var ev = resolveEventConfig(eventSlug);
+    if (ev && ev.driveSubfolder) {
+      var evSubs = targetFolder.getFoldersByName(ev.driveSubfolder);
+      targetFolder = evSubs.hasNext()
+        ? evSubs.next()
+        : targetFolder.createFolder(ev.driveSubfolder);
+    }
+  }
+
+  return targetFolder;
 }
 
-function extractDriveFileId(url) {
-  var s = String(url || '').trim();
-  if (!s) return '';
-  var m =
-    s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
-    s.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
-    s.match(/\/d\/([a-zA-Z0-9_-]+)/);
-  return m ? m[1] : '';
-}
-
-function handleUploadImage(body) {
-  var base64 = String(body.base64 || '');
-  if (!base64) throw new Error('File payload is empty');
-  var cleanBase64 = base64.indexOf(',') !== -1 ? base64.split(',')[1] : base64;
-  var mimeType = String(body.mimeType || 'image/webp');
-  var fileName = String(body.fileName || 'upload_' + Date.now() + '.webp').replace(
-    /[^A-Za-z0-9._-]/g,
-    '_'
-  );
-  var folderType =
-    body.folderType === 'receipts'
-      ? 'receipts'
-      : body.folderType === 'abstracts'
-        ? 'abstracts'
-        : 'avatars';
-
-  var bytes = Utilities.base64Decode(cleanBase64);
-  var blob = Utilities.newBlob(bytes, mimeType, fileName);
-  var folder = getOrCreateUploadFolder(folderType);
-  var file = folder.createFile(blob);
-
-  try {
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  } catch (shareErr1) {
-    try {
-      file.setSharing(DriveApp.Access.ANYONE, DriveApp.Permission.VIEW);
-    } catch (shareErr2) {
-      // File is still saved in Drive even if domain policy blocks public link sharing
-    }
-  }
-
-  var fileId = file.getId();
-
-  return {
-    fileId: fileId,
-    fileName: fileName,
-    driveUrl: file.getUrl(),
-    imageUrl: 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w1000',
-  };
-}
-
-function handleRegisterTeam(body) {
-  var tabs = ensureAllSheets();
-  var teamName = String(body.team_name || '').trim();
-  var college = String(body.college || '').trim();
-  var city = String(body.city || '').trim();
-  var state = String(body.state || 'Odisha').trim();
-  var themeVal = String(body.theme || CONFIG.THEME_NAME).trim();
-  var pptLink = String(body.ppt_link || '').trim();
-  var abstractUrl = String(body.abstract_url || '').trim();
-  var videoLink = String(body.video_link || '').trim();
-  var txId = String(body.payment_transaction_id || '').trim();
-  var receiptUrl = String(body.receipt_url || '').trim();
-  var password = String(body.shared_password || '');
-  var players = Array.isArray(body.players) ? body.players : [];
-
-  if (teamName.length < 3) throw new Error('Team name must be at least 3 characters');
-  if (college.length < 3) throw new Error('College name is required');
-  if (city.length < 2) throw new Error('City is required');
-  if (pptLink && !/^https?:\/\/.+/i.test(pptLink)) {
-    throw new Error('PPT / Abstract link must start with http:// or https://');
-  }
-  if (abstractUrl && !/^https?:\/\/.+/i.test(abstractUrl)) {
-    throw new Error('Abstract URL must start with http:// or https://');
-  }
-  var isInnovationEvent = themeVal.toLowerCase().indexOf('innovation') !== -1;
-  if (isInnovationEvent && !abstractUrl && !pptLink) {
-    throw new Error('Abstract upload is required for The Innovation Challenge');
-  }
-  if (!txId) throw new Error('Payment Transaction ID is required');
-  if (!receiptUrl) throw new Error('Payment screenshot receipt URL is required');
-  if (players.length < 2 || players.length > 5) {
-    throw new Error('Team must have 2 to 5 members');
-  }
-  validatePasswordStrength(password);
-
-  var existingTeams = sheetToObjects(tabs.teams);
-  var existingMembers = sheetToObjects(tabs.members);
-
-  var lowTeam = teamName.toLowerCase();
-  for (var i = 0; i < existingTeams.length; i++) {
-    if (String(existingTeams[i].team_name || '').trim().toLowerCase() === lowTeam) {
-      throw new Error('Team name "' + teamName + '" is already registered.');
-    }
-  }
-
-  var usedEmails = {};
-  var usedPhones = {};
-  for (var m = 0; m < existingMembers.length; m++) {
-    var em = String(existingMembers[m].email || '').trim().toLowerCase();
-    var ph = String(existingMembers[m].phone || '').trim();
-    if (em) usedEmails[em] = true;
-    if (ph) usedPhones[ph] = true;
-  }
-
-  var batchEmails = {};
-  var batchPhones = {};
-  for (var p = 0; p < players.length; p++) {
-    var pl = players[p];
-    var pEmail = String(pl.email || '').trim().toLowerCase();
-    var pPhone = String(pl.phone || '').trim();
-    var pName = String(pl.name || '').trim();
-    if (pName.length < 3) throw new Error('Each member must have a valid full name');
-    if (!pEmail) throw new Error('Each member must have a valid email');
-    if (!/^[6-9]\d{9}$/.test(pPhone)) {
-      throw new Error('Each member must have a valid 10-digit Indian mobile number');
-    }
-    if (usedEmails[pEmail] || batchEmails[pEmail]) {
-      throw new Error('Email "' + pEmail + '" is already registered.');
-    }
-    if (usedPhones[pPhone] || batchPhones[pPhone]) {
-      throw new Error('Phone "' + pPhone + '" is already registered.');
-    }
-    batchEmails[pEmail] = true;
-    batchPhones[pPhone] = true;
-  }
-
-  var maxTeamNum = 0;
-  for (var tIdx = 0; tIdx < existingTeams.length; tIdx++) {
-    var mId = String(existingTeams[tIdx].team_id || '').match(/(\d+)$/);
-    if (mId) {
-      var n = parseInt(mId[1], 10);
-      if (n > maxTeamNum) maxTeamNum = n;
-    }
-  }
-  var nextNum = Math.max(existingTeams.length, maxTeamNum) + 1;
-  var teamId = 'HF4-' + ('0000' + nextNum).slice(-4);
-  var now = new Date().toISOString();
-  var salt = randomHex(24);
-  var hash = hashPassword(password, salt);
-  var receiptFileId = String(body.receipt_file_id || extractDriveFileId(receiptUrl));
-
-  appendObjectRow(tabs.teams, TEAM_HEADERS, {
-    team_id: teamId,
-    team_name: teamName,
-    college: college,
-    city: city,
-    state: state,
-    team_size: players.length,
-    theme: themeVal,
-    ppt_link: pptLink || abstractUrl,
-    abstract_url: isInnovationEvent ? (abstractUrl || pptLink) : '',
-    video_link: videoLink,
-    payment_transaction_id: txId,
-    receipt_url: receiptUrl,
-    receipt_file_id: receiptFileId,
-    team_logo_url: '',
-    password_hash: hash,
-    password_salt: salt,
-    round_1_passed: false,
-    allotted_lab: '',
-    verification_status: 'PENDING',
-    created_at: now,
-    updated_at: now,
-  });
-
-  var roles = ['lead', 'm1', 'm2', 'm3', 'm4'];
-  for (var idx = 0; idx < players.length; idx++) {
-    var member = players[idx];
-    var memberId = teamId + '-' + (idx === 0 ? 'LEAD' : 'M' + idx);
-    appendObjectRow(tabs.members, MEMBER_HEADERS, {
-      member_id: memberId,
-      team_id: teamId,
-      role: roles[idx],
-      name: String(member.name || '').trim(),
-      email: String(member.email || '').trim().toLowerCase(),
-      phone: String(member.phone || '').trim(),
-      gender: normalizeGender(member.gender),
-      is_leader: Boolean(member.is_leader || idx === 0),
-      profile_url: '',
-      status: 'ACTIVE',
-      created_at: now,
-      updated_at: now,
-    });
-  }
-
-  return {
-    team_id: teamId,
-    team_name: teamName,
-    message: 'Registration successful! Team: ' + teamName + ' (ID: ' + teamId + ')',
-  };
-}
-
-function handleLogin(body) {
-  var tabs = ensureAllSheets();
-  var email = String(body.email || '').trim().toLowerCase();
-  var password = String(body.password || '');
-  if (!email || !password) throw new Error('Email and password are required.');
-
-  var members = sheetToObjects(tabs.members);
-  var teams = sheetToObjects(tabs.teams);
-
-  var member = null;
-  for (var i = 0; i < members.length; i++) {
-    if (String(members[i].email || '').trim().toLowerCase() === email) {
-      member = members[i];
-      break;
-    }
-  }
-  if (!member) throw new Error('Invalid email or password. Please try again.');
-
-  var team = null;
-  for (var j = 0; j < teams.length; j++) {
-    if (String(teams[j].team_id) === String(member.team_id)) {
-      team = teams[j];
-      break;
-    }
-  }
-  if (!team) throw new Error('Team record not found for this account.');
-
-  var computed = hashPassword(password, String(team.password_salt || ''));
-  if (computed !== String(team.password_hash || '')) {
-    throw new Error('Invalid email or password. Please try again.');
-  }
-
-  var token = randomHex(48);
-  var now = new Date();
-  var expiresAt = new Date(now.getTime() + CONFIG.SESSION_TTL_MS).toISOString();
-
-  appendObjectRow(tabs.sessions, SESSION_HEADERS, {
-    token: token,
-    member_id: member.member_id,
-    team_id: member.team_id,
-    email: member.email,
-    is_leader: Boolean(member.is_leader === true || member.is_leader === 'TRUE' || member.is_leader === 'true'),
-    expires_at: expiresAt,
-    created_at: now.toISOString(),
-  });
-
-  var teamPlayers = members.filter(function (m) {
-    return String(m.team_id) === String(team.team_id);
-  });
-
-  return {
-    access_token: token,
-    user: formatMember(member),
-    team: formatTeam(team),
-    players: teamPlayers.map(formatMember),
-  };
-}
-
-function handleLogout(body) {
-  var tabs = ensureAllSheets();
-  var token = String(body.token || '').trim();
-  if (!token) return { logged_out: true };
-  var sessions = sheetToObjects(tabs.sessions);
-  for (var i = sessions.length - 1; i >= 0; i--) {
-    if (String(sessions[i].token) === token) {
-      tabs.sessions.deleteRow(sessions[i]._row);
-    }
-  }
-  return { logged_out: true };
-}
-
-function requireSession(token) {
-  var clean = String(token || '').trim();
-  if (!clean) throw new Error('Session expired. Please log in again.');
-  var tabs = ensureAllSheets();
-  var sessions = sheetToObjects(tabs.sessions);
-  var sess = null;
-  for (var i = sessions.length - 1; i >= 0; i--) {
-    if (String(sessions[i].token) === clean) {
-      sess = sessions[i];
-      break;
-    }
-  }
-  if (!sess) throw new Error('Session expired. Please log in again.');
-  if (new Date(sess.expires_at).getTime() < Date.now()) {
-    tabs.sessions.deleteRow(sess._row);
-    throw new Error('Session expired. Please log in again.');
-  }
-
-  var teams = sheetToObjects(tabs.teams);
-  var members = sheetToObjects(tabs.members);
-  var team = null;
-  for (var t = 0; t < teams.length; t++) {
-    if (String(teams[t].team_id) === String(sess.team_id)) {
-      team = teams[t];
-      break;
-    }
-  }
-  if (!team) throw new Error('Team not found.');
-
-  var currentMember = null;
-  var teamPlayers = [];
-  for (var m = 0; m < members.length; m++) {
-    if (String(members[m].team_id) === String(sess.team_id)) {
-      teamPlayers.push(members[m]);
-      if (String(members[m].member_id) === String(sess.member_id)) {
-        currentMember = members[m];
-      }
-    }
-  }
-  if (!currentMember) throw new Error('Member record not found.');
-
-  return {
-    tabs: tabs,
-    session: sess,
-    team: team,
-    currentMember: currentMember,
-    allTeams: teams,
-    allMembers: members,
-    teamPlayers: teamPlayers,
-  };
-}
-
-function handleGetDashboard(body) {
-  var ctx = requireSession(body.token);
-  return {
-    user: formatMember(ctx.currentMember),
-    team: formatTeam(ctx.team),
-    players: ctx.teamPlayers.map(formatMember),
-  };
-}
-
-function handleUpdateTeamInfo(body) {
-  var ctx = requireSession(body.token);
-  if (!isLeaderFlag(ctx.currentMember)) {
-    throw new Error('Only Team Lead can edit Team Information.');
-  }
-
-  var teamName = String(body.team_name || ctx.team.team_name || '').trim();
-  var college = String(body.college || '').trim();
-  var city = String(body.city || '').trim();
-  var state = String(body.state || ctx.team.state || '').trim();
-
-  if (teamName.length < 3 || teamName.length > 30) {
-    throw new Error('Team name must be between 3 and 30 characters.');
-  }
-  if (college.length < 3) throw new Error('Valid college name is required.');
-  if (city.length < 2) throw new Error('Valid city is required.');
-  if (state && state.length < 2) throw new Error('Valid state is required.');
-
-  var lowNew = teamName.toLowerCase();
-  for (var i = 0; i < ctx.allTeams.length; i++) {
-    var other = ctx.allTeams[i];
-    if (
-      String(other.team_id) !== String(ctx.team.team_id) &&
-      String(other.team_name || '').trim().toLowerCase() === lowNew
-    ) {
-      throw new Error('Team name "' + teamName + '" is already taken.');
-    }
-  }
-
-  var now = new Date().toISOString();
-  updateRowByHeaders(ctx.tabs.teams, ctx.team._row, TEAM_HEADERS, {
-    team_name: teamName,
-    college: college,
-    city: city,
-    state: state,
-    updated_at: now,
-  });
-
-  ctx.team.team_name = teamName;
-  ctx.team.college = college;
-  ctx.team.city = city;
-  ctx.team.state = state;
-  ctx.team.updated_at = now;
-
-  return {
-    team: formatTeam(ctx.team),
-    message: 'Team information updated successfully!',
-  };
-}
-
-function handleUpdateSubmission(body) {
-  var ctx = requireSession(body.token);
-  if (!isLeaderFlag(ctx.currentMember)) {
-    throw new Error('Only Team Lead can edit submission links.');
-  }
-
-  var pptLink = String(body.ppt_link || '').trim();
-  var videoLink = String(body.video_link || '').trim();
-
-  if (pptLink && !/^https?:\/\/.+/i.test(pptLink)) {
-    throw new Error('PPT link must start with http:// or https://');
-  }
-  if (videoLink && !/^https?:\/\/.+/i.test(videoLink)) {
-    throw new Error('Video link must start with http:// or https://');
-  }
-
-  var now = new Date().toISOString();
-  updateRowByHeaders(ctx.tabs.teams, ctx.team._row, TEAM_HEADERS, {
-    ppt_link: pptLink,
-    video_link: videoLink,
-    updated_at: now,
-  });
-
-  ctx.team.ppt_link = pptLink;
-  ctx.team.video_link = videoLink;
-
-  return {
-    team: formatTeam(ctx.team),
-    message: 'Presentation & demo links updated successfully!',
-  };
-}
-
-function handleUpdateMember(body) {
-  var ctx = requireSession(body.token);
-  var targetId = String(body.member_id || '').trim();
-  var isLeader = isLeaderFlag(ctx.currentMember);
-
-  if (!isLeader && String(ctx.currentMember.member_id) !== targetId) {
-    throw new Error('You do not have permission to edit this member.');
-  }
-
-  var target = null;
-  for (var i = 0; i < ctx.teamPlayers.length; i++) {
-    if (String(ctx.teamPlayers[i].member_id) === targetId) {
-      target = ctx.teamPlayers[i];
-      break;
-    }
-  }
-  if (!target) throw new Error('Team member not found.');
-
-  var name = String(body.name || '').trim();
-  var email = String(body.email || '').trim().toLowerCase();
-  var phone = String(body.phone || '').trim();
-  var gender = normalizeGender(body.gender);
-
-  if (name.length < 3) throw new Error('Full name must be at least 3 characters.');
-  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(email)) {
-    throw new Error('Please enter a valid email address.');
-  }
-  if (!/^[6-9]\d{9}$/.test(phone)) {
-    throw new Error('Mobile number must be a valid 10-digit Indian number.');
-  }
-
-  for (var m = 0; m < ctx.allMembers.length; m++) {
-    var other = ctx.allMembers[m];
-    if (String(other.member_id) === targetId) continue;
-    if (String(other.email || '').trim().toLowerCase() === email) {
-      throw new Error('Email "' + email + '" is already used by another participant.');
-    }
-    if (String(other.phone || '').trim() === phone) {
-      throw new Error('Mobile "' + phone + '" is already used by another participant.');
-    }
-  }
-
-  var now = new Date().toISOString();
-  updateRowByHeaders(ctx.tabs.members, target._row, MEMBER_HEADERS, {
-    name: name,
-    email: email,
-    phone: phone,
-    gender: gender,
-    updated_at: now,
-  });
-
-  return {
-    member: formatMember(
-      Object.assign({}, target, { name: name, email: email, phone: phone, gender: gender })
-    ),
-    message: 'Member details updated successfully!',
-  };
-}
-
-function handleUpdateProfilePicture(body) {
-  var ctx = requireSession(body.token);
-  var targetId = String(body.member_id || ctx.currentMember.member_id).trim();
-  var isLeader = isLeaderFlag(ctx.currentMember);
-
-  if (!isLeader && String(ctx.currentMember.member_id) !== targetId) {
-    throw new Error('You do not have permission to update this avatar.');
-  }
-
-  var target = null;
-  for (var i = 0; i < ctx.teamPlayers.length; i++) {
-    if (String(ctx.teamPlayers[i].member_id) === targetId) {
-      target = ctx.teamPlayers[i];
-      break;
-    }
-  }
-  if (!target) throw new Error('Member not found.');
-
-  var profileUrl = String(body.profile_url || '').trim();
-  if (!profileUrl && body.base64) {
-    var uploaded = handleUploadImage({
-      base64: body.base64,
-      mimeType: body.mimeType || 'image/webp',
-      fileName: body.fileName || targetId + '_avatar.webp',
-      folderType: 'avatars',
-    });
-    profileUrl = uploaded.imageUrl;
-  }
-  if (!profileUrl) throw new Error('Profile picture URL or image data is required.');
-
-  var now = new Date().toISOString();
-  updateRowByHeaders(ctx.tabs.members, target._row, MEMBER_HEADERS, {
-    profile_url: profileUrl,
-    updated_at: now,
-  });
-
-  if (isLeaderFlag(target)) {
-    updateRowByHeaders(ctx.tabs.teams, ctx.team._row, TEAM_HEADERS, {
-      team_logo_url: profileUrl,
-      updated_at: now,
-    });
-  }
-
-  return {
-    profile_url: profileUrl,
-    member_id: targetId,
-    message: 'Profile picture updated successfully!',
-  };
-}
-
-function handleAddMember(body) {
-  var ctx = requireSession(body.token);
-  if (!isLeaderFlag(ctx.currentMember)) {
-    throw new Error('Only Team Lead can add a team member.');
-  }
-  if (ctx.teamPlayers.length >= 5) {
-    throw new Error('Your team already has the maximum of 5 members.');
-  }
-
-  var name = String(body.name || '').trim();
-  var email = String(body.email || '').trim().toLowerCase();
-  var phone = String(body.phone || '').trim();
-  var gender = normalizeGender(body.gender);
-  var profileUrl = String(body.profile_url || '').trim();
-
-  if (name.length < 3) throw new Error('Full name must be at least 3 characters.');
-  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(email)) {
-    throw new Error('Please enter a valid email address.');
-  }
-  if (!/^[6-9]\d{9}$/.test(phone)) {
-    throw new Error('Mobile number must be a valid 10-digit Indian number.');
-  }
-
-  for (var i = 0; i < ctx.allMembers.length; i++) {
-    var other = ctx.allMembers[i];
-    if (String(other.email || '').trim().toLowerCase() === email) {
-      throw new Error('Email "' + email + '" is already registered.');
-    }
-    if (String(other.phone || '').trim() === phone) {
-      throw new Error('Mobile "' + phone + '" is already registered.');
-    }
-  }
-
-  var usedRoles = {};
-  for (var r = 0; r < ctx.teamPlayers.length; r++) {
-    usedRoles[String(ctx.teamPlayers[r].role || '')] = true;
-  }
-  var candidateSlots = ['m1', 'm2', 'm3', 'm4'];
-  var nextRole = 'm4';
-  for (var s = 0; s < candidateSlots.length; s++) {
-    if (!usedRoles[candidateSlots[s]]) {
-      nextRole = candidateSlots[s];
-      break;
-    }
-  }
-
-  if (!profileUrl && body.base64) {
-    var uploaded = handleUploadImage({
-      base64: body.base64,
-      mimeType: body.mimeType || 'image/webp',
-      fileName: body.fileName || ctx.team.team_id + '_' + nextRole + '_avatar.webp',
-      folderType: 'avatars',
-    });
-    profileUrl = uploaded.imageUrl;
-  }
-
-  var now = new Date().toISOString();
-  var newMemberId = ctx.team.team_id + '-M' + Date.now().toString().slice(-4);
-  appendObjectRow(ctx.tabs.members, MEMBER_HEADERS, {
-    member_id: newMemberId,
-    team_id: ctx.team.team_id,
-    role: nextRole,
-    name: name,
-    email: email,
-    phone: phone,
-    gender: gender,
-    is_leader: false,
-    profile_url: profileUrl,
-    status: 'ACTIVE',
-    created_at: now,
-    updated_at: now,
-  });
-
-  updateRowByHeaders(ctx.tabs.teams, ctx.team._row, TEAM_HEADERS, {
-    team_size: ctx.teamPlayers.length + 1,
-    updated_at: now,
-  });
-
-  return handleGetDashboard({ token: body.token });
-}
-
-function handleRemoveMember(body) {
-  var ctx = requireSession(body.token);
-  if (!isLeaderFlag(ctx.currentMember)) {
-    throw new Error('Only Team Lead can remove a team member.');
-  }
-  if (ctx.teamPlayers.length <= 2) {
-    throw new Error('Minimum team size is 2 members. You cannot remove more members.');
-  }
-
-  var password = String(body.password || '');
-  var computed = hashPassword(password, String(ctx.team.password_salt || ''));
-  if (!password || computed !== String(ctx.team.password_hash || '')) {
-    throw new Error('Incorrect leader password.');
-  }
-
-  var targetId = String(body.member_id || '').trim();
-  var target = null;
-  for (var i = 0; i < ctx.teamPlayers.length; i++) {
-    if (String(ctx.teamPlayers[i].member_id) === targetId) {
-      target = ctx.teamPlayers[i];
-      break;
-    }
-  }
-  if (!target) throw new Error('Member not found.');
-  if (isLeaderFlag(target)) {
-    throw new Error('Team Lead cannot be removed from the team.');
-  }
-
-  ctx.tabs.members.deleteRow(target._row);
-
-  // Re-index remaining non-leader roles (m1, m2, m3, m4) cleanly
-  var freshMembers = sheetToObjects(ctx.tabs.members).filter(function (m) {
-    return String(m.team_id) === String(ctx.team.team_id);
-  });
-  var nonLeaders = freshMembers.filter(function (m) {
-    return !isLeaderFlag(m);
-  });
-  var slots = ['m1', 'm2', 'm3', 'm4'];
-  for (var idx = 0; idx < nonLeaders.length; idx++) {
-    updateRowByHeaders(ctx.tabs.members, nonLeaders[idx]._row, MEMBER_HEADERS, {
-      role: slots[idx] || 'm4',
-      updated_at: new Date().toISOString(),
-    });
-  }
-
-  updateRowByHeaders(ctx.tabs.teams, ctx.team._row, TEAM_HEADERS, {
-    team_size: freshMembers.length,
-    updated_at: new Date().toISOString(),
-  });
-
-  return handleGetDashboard({ token: body.token });
-}
-
-function handleChangePassword(body) {
-  var ctx = requireSession(body.token);
-  var currentPassword = String(body.current_password || '');
-  var newPassword = String(body.new_password || '');
-
-  var computed = hashPassword(currentPassword, String(ctx.team.password_salt || ''));
-  if (!currentPassword || computed !== String(ctx.team.password_hash || '')) {
-    throw new Error('Current password is incorrect.');
-  }
-  validatePasswordStrength(newPassword);
-
-  var newSalt = randomHex(24);
-  var newHash = hashPassword(newPassword, newSalt);
-  updateRowByHeaders(ctx.tabs.teams, ctx.team._row, TEAM_HEADERS, {
-    password_hash: newHash,
-    password_salt: newSalt,
-    updated_at: new Date().toISOString(),
-  });
-
-  return { message: 'Password updated successfully!' };
-}
-
-function handleForgotPassword(body) {
-  var tabs = ensureAllSheets();
-  var email = String(body.email || '').trim().toLowerCase();
-  var appUrl = String(body.appUrl || '').replace(/\/+$/, '');
-  if (!email) throw new Error('Email address is required.');
-
-  var members = sheetToObjects(tabs.members);
-  var member = null;
-  for (var i = 0; i < members.length; i++) {
-    if (String(members[i].email || '').trim().toLowerCase() === email) {
-      member = members[i];
-      break;
-    }
-  }
-
-  if (member) {
-    var resetToken = randomHex(48);
-    var now = new Date();
-    var expiresAt = new Date(now.getTime() + CONFIG.RESET_TTL_MS).toISOString();
-
-    appendObjectRow(tabs.resets, RESET_HEADERS, {
-      token: resetToken,
-      team_id: member.team_id,
-      email: email,
-      expires_at: expiresAt,
-      used: false,
-      created_at: now.toISOString(),
-    });
-
-    var resetLink = appUrl
-      ? appUrl + '/reset-password/' + resetToken + '?email=' + encodeURIComponent(email)
-      : resetToken;
-
-    MailApp.sendEmail({
-      to: email,
-      subject: CONFIG.EVENT_NAME + ' — Password Reset Instructions',
-      body:
-        'Hello ' +
-        (member.name || 'Participant') +
-        ',\n\n' +
-        'We received a request to reset your team password for ' +
-        CONFIG.EVENT_NAME +
-        '.\n\n' +
-        'Reset Link (valid for 1 hour):\n' +
-        resetLink +
-        '\n\n' +
-        'Reset Token:\n' +
-        resetToken +
-        '\n\n' +
-        'If you did not request this, you can safely ignore this email.\n',
-    });
-  }
-
-  return {
-    message:
-      'Password reset instructions have been sent to your email if an eligible account exists.',
-  };
-}
-
-function handleResetPassword(body) {
-  var tabs = ensureAllSheets();
-  var token = String(body.token || '').trim();
-  var newPassword = String(body.new_password || '');
-
-  if (!token || token.length < 32) throw new Error('Invalid reset token.');
-  validatePasswordStrength(newPassword);
-
-  var resets = sheetToObjects(tabs.resets);
-  var record = null;
-  for (var i = resets.length - 1; i >= 0; i--) {
-    if (String(resets[i].token) === token) {
-      record = resets[i];
-      break;
-    }
-  }
-  if (!record) throw new Error('Invalid or expired reset token.');
-  if (record.used === true || record.used === 'TRUE' || record.used === 'true') {
-    throw new Error('This reset token has already been used.');
-  }
-  if (new Date(record.expires_at).getTime() < Date.now()) {
-    throw new Error('This reset token has expired. Please request a new link.');
-  }
-
-  var teams = sheetToObjects(tabs.teams);
-  var team = null;
-  for (var j = 0; j < teams.length; j++) {
-    if (String(teams[j].team_id) === String(record.team_id)) {
-      team = teams[j];
-      break;
-    }
-  }
-  if (!team) throw new Error('Team account not found.');
-
-  var newSalt = randomHex(24);
-  var newHash = hashPassword(newPassword, newSalt);
-  var now = new Date().toISOString();
-
-  updateRowByHeaders(tabs.teams, team._row, TEAM_HEADERS, {
-    password_hash: newHash,
-    password_salt: newSalt,
-    updated_at: now,
-  });
-
-  updateRowByHeaders(tabs.resets, record._row, RESET_HEADERS, {
-    used: true,
-  });
-
-  return { message: 'Password updated successfully! You can now log in with your new password.' };
-}
-
-function isLeaderFlag(m) {
-  return m && (m.is_leader === true || m.is_leader === 'TRUE' || m.is_leader === 'true');
-}
-
-function formatTeam(t) {
-  return {
-    id: String(t.team_id || ''),
-    name: String(t.team_name || ''),
-    college: String(t.college || ''),
-    city: String(t.city || ''),
-    state: String(t.state || ''),
-    size: Number(t.team_size) || 2,
-    theme: String(t.theme || CONFIG.THEME_NAME),
-    ppt_link: String(t.ppt_link || ''),
-    abstract_url: String(t.abstract_url || ''),
-    video_link: String(t.video_link || ''),
-    payment_transaction_id: String(t.payment_transaction_id || ''),
-    receipt_url: String(t.receipt_url || ''),
-    team_profile_pic: String(t.team_logo_url || ''),
-    allotted_lab: t.allotted_lab ? String(t.allotted_lab) : null,
-    verification_status: String(t.verification_status || 'PENDING'),
-    created_at: String(t.created_at || ''),
-    updated_at: String(t.updated_at || ''),
-  };
-}
-
-function formatMember(m) {
-  return {
-    id: m.member_id,
-    user_id: m.member_id,
-    team_id: m.team_id,
-    role: m.role,
-    name: m.name,
-    email: m.email,
-    phone: String(m.phone || ''),
-    gender: m.gender || 'M',
-    is_leader: isLeaderFlag(m),
-    profile_url: m.profile_url || '',
-    status: m.status || 'ACTIVE',
-    created_at: m.created_at || '',
-    updated_at: m.updated_at || '',
-  };
-}
+/* ============================================================================
+ * ADMIN CONSOLE ENDPOINTS (OVERALL + EVENT-WISE SYNC)
+ * ========================================================================== */
 
 function getAdminPasskey() {
   try {
@@ -1225,7 +824,16 @@ function handleAdminLogin(body) {
 }
 
 function handleAdminLogout(body) {
-  return handleLogout(body);
+  var tabs = ensureAllSheets();
+  var token = String(body.token || '').trim();
+  if (!token) return { logged_out: true };
+  var sessions = sheetToObjects(tabs.sessions);
+  for (var i = sessions.length - 1; i >= 0; i--) {
+    if (String(sessions[i].token) === token) {
+      tabs.sessions.deleteRow(sessions[i]._row);
+    }
+  }
+  return { logged_out: true };
 }
 
 function requireAdmin(body) {
@@ -1258,7 +866,16 @@ function requireAdmin(body) {
 }
 
 function handleAdminGetAllData(body) {
-  var ctx = requireAdmin(body);
+  return buildAdminOverview(requireAdmin(body), null);
+}
+
+function handleAdminGetEventData(body) {
+  var filterSlug = String(body.event_slug || body.event || '').trim();
+  var ev = filterSlug && filterSlug.toUpperCase() !== 'ALL' ? resolveEventConfig(filterSlug) : null;
+  return buildAdminOverview(requireAdmin(body), ev);
+}
+
+function buildAdminOverview(ctx, filterEvent) {
   var rawTeams = sheetToObjects(ctx.tabs.teams);
   var rawMembers = sheetToObjects(ctx.tabs.members);
 
@@ -1278,12 +895,34 @@ function handleAdminGetAllData(body) {
   var withPptCount = 0;
   var withVideoCount = 0;
   var withReceiptCount = 0;
+  var totalParticipants = 0;
   var collegesSet = {};
   var statesSet = {};
+
+  var eventSummary = {};
+  var slugs = Object.keys(EVENT_REGISTRY);
+  for (var eIdx = 0; eIdx < slugs.length; eIdx++) {
+    var evCfg = EVENT_REGISTRY[slugs[eIdx]];
+    eventSummary[evCfg.slug] = {
+      slug: evCfg.slug,
+      name: evCfg.officialName,
+      teams: 0,
+      participants: 0,
+      verified: 0,
+      pending: 0,
+      rejected: 0,
+    };
+  }
 
   for (var i = 0; i < rawTeams.length; i++) {
     var rt = rawTeams[i];
     var formatted = formatTeam(rt);
+    var resolvedEv = resolveEventConfig(rt.event_slug || formatted.theme);
+
+    if (filterEvent && (!resolvedEv || resolvedEv.slug !== filterEvent.slug)) {
+      continue;
+    }
+
     var players = (membersByTeam[String(formatted.id)] || []).sort(function (a, b) {
       var ra = Object.prototype.hasOwnProperty.call(roleOrder, a.role) ? roleOrder[a.role] : 9;
       var rb = Object.prototype.hasOwnProperty.call(roleOrder, b.role) ? roleOrder[b.role] : 9;
@@ -1296,12 +935,22 @@ function handleAdminGetAllData(body) {
     else if (statusUpper === 'REJECTED') rejectedCount++;
     else pendingCount++;
 
-    if (formatted.ppt_link) withPptCount++;
+    totalParticipants += players.length || formatted.size;
+    if (formatted.abstract_url || formatted.ppt_link) withPptCount++;
     if (formatted.video_link) withVideoCount++;
     if (formatted.receipt_url) withReceiptCount++;
 
     if (formatted.college) collegesSet[String(formatted.college).trim().toLowerCase()] = true;
     if (formatted.state) statesSet[String(formatted.state).trim().toLowerCase()] = true;
+
+    if (resolvedEv && eventSummary[resolvedEv.slug]) {
+      var bucket = eventSummary[resolvedEv.slug];
+      bucket.teams++;
+      bucket.participants += players.length || formatted.size;
+      if (statusUpper === 'VERIFIED') bucket.verified++;
+      else if (statusUpper === 'REJECTED') bucket.rejected++;
+      else bucket.pending++;
+    }
 
     teams.push(
       Object.assign({}, formatted, {
@@ -1321,7 +970,7 @@ function handleAdminGetAllData(body) {
   return {
     stats: {
       total_teams: teams.length,
-      total_participants: rawMembers.length,
+      total_participants: totalParticipants,
       verified_count: verifiedCount,
       pending_count: pendingCount,
       rejected_count: rejectedCount,
@@ -1331,6 +980,7 @@ function handleAdminGetAllData(body) {
       colleges_count: Object.keys(collegesSet).length,
       states_count: Object.keys(statesSet).length,
     },
+    event_summary: eventSummary,
     teams: teams,
     synced_at: new Date().toISOString(),
   };
@@ -1369,7 +1019,20 @@ function handleAdminUpdateTeam(body) {
   }
 
   target.updated_at = patch.updated_at;
-  updateRowByHeaders(ctx.tabs.teams, target._row, TEAM_HEADERS, patch);
+  updateRowByHeaders(ctx.tabs.teams, target._row, patch);
+
+  // Sync status / lab change into the dedicated event sheet too
+  var evCfg = resolveEventConfig(target.event_slug || target.theme);
+  if (evCfg && ctx.tabs.events[evCfg.slug]) {
+    var evSheet = ctx.tabs.events[evCfg.slug];
+    var evRows = sheetToObjects(evSheet);
+    for (var j = 0; j < evRows.length; j++) {
+      if (String(evRows[j].team_id) === teamId) {
+        updateRowByHeaders(evSheet, evRows[j]._row, patch);
+        break;
+      }
+    }
+  }
 
   return {
     team: formatTeam(target),
@@ -1382,6 +1045,7 @@ function handleAdminDeleteTeam(body) {
   var teamId = String(body.team_id || '').trim();
   if (!teamId) throw new Error('team_id is required.');
 
+  // Delete from Master Members
   var rawMembers = sheetToObjects(ctx.tabs.members);
   for (var m = rawMembers.length - 1; m >= 0; m--) {
     if (String(rawMembers[m].team_id) === teamId) {
@@ -1389,20 +1053,19 @@ function handleAdminDeleteTeam(body) {
     }
   }
 
-  var rawSessions = sheetToObjects(ctx.tabs.sessions);
-  for (var s = rawSessions.length - 1; s >= 0; s--) {
-    if (String(rawSessions[s].team_id) === teamId) {
-      ctx.tabs.sessions.deleteRow(rawSessions[s]._row);
+  // Delete from Dedicated Event Sheets
+  var slugs = Object.keys(EVENT_REGISTRY);
+  for (var s = 0; s < slugs.length; s++) {
+    var evSheet = ctx.tabs.events[slugs[s]];
+    var evRows = sheetToObjects(evSheet);
+    for (var r = evRows.length - 1; r >= 0; r--) {
+      if (String(evRows[r].team_id) === teamId) {
+        evSheet.deleteRow(evRows[r]._row);
+      }
     }
   }
 
-  var rawResets = sheetToObjects(ctx.tabs.resets);
-  for (var r = rawResets.length - 1; r >= 0; r--) {
-    if (String(rawResets[r].team_id) === teamId) {
-      ctx.tabs.resets.deleteRow(rawResets[r]._row);
-    }
-  }
-
+  // Delete from Master Teams
   var rawTeams = sheetToObjects(ctx.tabs.teams);
   var deleted = false;
   for (var t = rawTeams.length - 1; t >= 0; t--) {
@@ -1415,9 +1078,13 @@ function handleAdminDeleteTeam(body) {
 
   return {
     deleted_team_id: teamId,
-    message: 'Team ' + teamId + ' and its member records were deleted.',
+    message: 'Team ' + teamId + ' and all associated records were deleted.',
   };
 }
+
+/* ============================================================================
+ * CONTACT INQUIRIES
+ * ========================================================================== */
 
 function handleSubmitContact(body) {
   var tabs = ensureAllSheets();
@@ -1451,3 +1118,254 @@ function handleSubmitContact(body) {
   };
 }
 
+/* ============================================================================
+ * SHEET & UTILITY HELPERS
+ * ========================================================================== */
+
+function getEventsPublicConfig() {
+  var slugs = Object.keys(EVENT_REGISTRY);
+  return slugs.map(function (slug) {
+    var ev = EVENT_REGISTRY[slug];
+    return {
+      slug: ev.slug,
+      officialName: ev.officialName,
+      code: ev.code,
+      sheetName: ev.sheetName,
+      venue: ev.venue,
+      feeInr: ev.feeInr,
+      minMembers: ev.minMembers,
+      maxMembers: ev.maxMembers,
+      requiresAbstract: ev.requiresAbstract,
+    };
+  });
+}
+
+function resolveEventConfig(rawValue) {
+  var s = String(rawValue || '').trim().toLowerCase();
+  if (!s) return null;
+  var normalized = s.replace(/[_\s]+/g, '-').replace(/[^a-z0-9-]/g, '');
+  if (EVENT_REGISTRY[normalized]) return EVENT_REGISTRY[normalized];
+
+  var slugs = Object.keys(EVENT_REGISTRY);
+  for (var i = 0; i < slugs.length; i++) {
+    var ev = EVENT_REGISTRY[slugs[i]];
+    if (ev.officialName.toLowerCase() === s) return ev;
+    for (var j = 0; j < ev.aliases.length; j++) {
+      if (ev.aliases[j] === s || ev.aliases[j] === normalized) return ev;
+    }
+  }
+  return null;
+}
+
+function getHeadersForEvent(eventConfig) {
+  return eventConfig.requiresAbstract
+    ? INNOVATION_EVENT_SHEET_HEADERS
+    : STANDARD_EVENT_SHEET_HEADERS;
+}
+
+function withLock(fn) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
+    ContentService.MimeType.JSON
+  );
+}
+
+function getSs() {
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function ensureSheet(name, headers) {
+  var ss = getSs();
+  var sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    sheet.appendRow(headers);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    return sheet;
+  }
+
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(headers);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    return sheet;
+  }
+
+  // Safely evolve existing headers without deleting any existing participant data
+  var lastCol = sheet.getLastColumn();
+  if (lastCol > 0) {
+    var existingHeaders = sheet
+      .getRange(1, 1, 1, lastCol)
+      .getValues()[0]
+      .map(function (h) {
+        return String(h).trim();
+      });
+
+    // Remove deprecated free-text "abstract" column if present
+    for (var c = existingHeaders.length - 1; c >= 0; c--) {
+      if (existingHeaders[c] === 'abstract' && headers.indexOf('abstract') === -1) {
+        sheet.deleteColumn(c + 1);
+        existingHeaders.splice(c, 1);
+      }
+    }
+
+    // Append any newly introduced columns to the right
+    for (var hIdx = 0; hIdx < headers.length; hIdx++) {
+      if (existingHeaders.indexOf(headers[hIdx]) === -1) {
+        var nextCol = sheet.getLastColumn() + 1;
+        sheet.getRange(1, nextCol).setValue(headers[hIdx]).setFontWeight('bold');
+        existingHeaders.push(headers[hIdx]);
+      }
+    }
+  }
+  return sheet;
+}
+
+function ensureAllSheets() {
+  var eventSheets = {};
+  var slugs = Object.keys(EVENT_REGISTRY);
+  for (var i = 0; i < slugs.length; i++) {
+    var ev = EVENT_REGISTRY[slugs[i]];
+    eventSheets[ev.slug] = ensureSheet(ev.sheetName, getHeadersForEvent(ev));
+  }
+  return {
+    teams: ensureSheet(MASTER_SHEETS.TEAMS, TEAM_HEADERS),
+    members: ensureSheet(MASTER_SHEETS.MEMBERS, MEMBER_HEADERS),
+    sessions: ensureSheet(MASTER_SHEETS.SESSIONS, SESSION_HEADERS),
+    inquiries: ensureSheet(MASTER_SHEETS.INQUIRIES, INQUIRY_HEADERS),
+    events: eventSheets,
+  };
+}
+
+function getSheetHeaders(sheet) {
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < 1) return [];
+  return sheet
+    .getRange(1, 1, 1, lastCol)
+    .getValues()[0]
+    .map(function (h) {
+      return String(h).trim();
+    });
+}
+
+function sheetToObjects(sheet) {
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return [];
+  var values = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  var headers = values[0].map(function (h) {
+    return String(h).trim();
+  });
+  var rows = [];
+  for (var r = 1; r < values.length; r++) {
+    var rowObj = { _row: r + 1 };
+    var hasValue = false;
+    for (var c = 0; c < headers.length; c++) {
+      rowObj[headers[c]] = values[r][c];
+      if (values[r][c] !== '' && values[r][c] !== null) hasValue = true;
+    }
+    if (hasValue) rows.push(rowObj);
+  }
+  return rows;
+}
+
+function appendObjectRow(sheet, defaultHeaders, obj) {
+  var actualHeaders = getSheetHeaders(sheet);
+  var cols = actualHeaders.length > 0 ? actualHeaders : defaultHeaders;
+  var row = cols.map(function (h) {
+    return Object.prototype.hasOwnProperty.call(obj, h) ? obj[h] : '';
+  });
+  sheet.appendRow(row);
+}
+
+function updateRowByHeaders(sheet, rowNumber, patch) {
+  var headers = getSheetHeaders(sheet);
+  if (!headers.length) return;
+  var rowVals = sheet.getRange(rowNumber, 1, 1, headers.length).getValues()[0];
+  for (var c = 0; c < headers.length; c++) {
+    var key = headers[c];
+    if (Object.prototype.hasOwnProperty.call(patch, key)) {
+      rowVals[c] = patch[key];
+    }
+  }
+  sheet.getRange(rowNumber, 1, 1, headers.length).setValues([rowVals]);
+}
+
+function randomHex(length) {
+  var raw = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  return raw.slice(0, length || 32);
+}
+
+function normalizeGender(val) {
+  var s = String(val || '').trim().toUpperCase();
+  if (s === 'F' || s === 'FEMALE') return 'F';
+  if (s === 'O' || s === 'OTHER') return 'O';
+  return 'M';
+}
+
+function extractDriveFileId(url) {
+  var s = String(url || '').trim();
+  if (!s) return '';
+  var m =
+    s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+    s.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+    s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  return m ? m[1] : '';
+}
+
+function isLeaderFlag(m) {
+  return m && (m.is_leader === true || m.is_leader === 'TRUE' || m.is_leader === 'true');
+}
+
+function formatTeam(t) {
+  var evCfg = resolveEventConfig(t.event_slug || t.theme);
+  var isInnovation = Boolean(evCfg && evCfg.requiresAbstract);
+  return {
+    id: String(t.team_id || ''),
+    event_slug: evCfg ? evCfg.slug : String(t.event_slug || ''),
+    name: String(t.team_name || ''),
+    college: String(t.college || ''),
+    city: String(t.city || ''),
+    state: String(t.state || ''),
+    size: Number(t.team_size) || 2,
+    theme: evCfg ? evCfg.officialName : String(t.theme || ''),
+    ppt_link: isInnovation ? String(t.ppt_link || t.abstract_url || '') : '',
+    abstract_url: isInnovation ? String(t.abstract_url || t.ppt_link || '') : '',
+    video_link: String(t.video_link || ''),
+    payment_transaction_id: String(t.payment_transaction_id || ''),
+    receipt_url: String(t.receipt_url || ''),
+    team_profile_pic: String(t.team_logo_url || ''),
+    allotted_lab: t.allotted_lab ? String(t.allotted_lab) : null,
+    verification_status: String(t.verification_status || 'PENDING'),
+    created_at: String(t.created_at || ''),
+    updated_at: String(t.updated_at || ''),
+  };
+}
+
+function formatMember(m) {
+  return {
+    id: String(m.member_id || ''),
+    user_id: String(m.member_id || ''),
+    team_id: String(m.team_id || ''),
+    role: String(m.role || 'm1'),
+    name: String(m.name || ''),
+    email: String(m.email || ''),
+    phone: String(m.phone || ''),
+    gender: String(m.gender || 'M'),
+    is_leader: isLeaderFlag(m),
+    profile_url: String(m.profile_url || ''),
+    status: String(m.status || 'ACTIVE'),
+    created_at: String(m.created_at || ''),
+    updated_at: String(m.updated_at || ''),
+  };
+}

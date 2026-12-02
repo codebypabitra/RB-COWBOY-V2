@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { ArrowRight, Camera, ChevronLeft, ChevronRight, Expand, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { getLenisInstance } from '../components/LenisScroll';
@@ -13,116 +12,54 @@ type MomentCategory = 'all' | 'robo-sumo' | 'robo-race' | 'line-follower' | 'inn
 
 interface GalleryMoment {
   id: string;
-  frame: string;
   category: Exclude<MomentCategory, 'all'>;
-  categoryLabel: string;
-  title: string;
-  edition: string;
-  location: string;
-  aspect: 'wide' | 'standard';
-  bentoSpan: string;
+  alt: string;
   accent: string;
   image: string;
-  caption: string;
-  cameraSpec: string;
 }
 
 const GALLERY_MOMENTS: GalleryMoment[] = [
   {
     id: 'sumo-sparks-finals',
-    frame: '01',
     category: 'robo-sumo',
-    categoryLabel: 'Robo Sumo',
-    title: 'Steel Meets Sparks in the Dohyo Ring',
-    edition: 'ROBOMANIA 2K26',
-    location: 'PMEC Main Arena',
-    aspect: 'wide',
-    bentoSpan: 'md:col-span-7',
+    alt: 'ROBOMANIA Robo Sumo Arena Moment',
     accent: '#FFAA00',
     image: ASSETS.galleryRoboSumo,
-    caption:
-      'High-torque wedges lock chassis at center ring during the heavyweight quarterfinals while packed bleachers roar behind the arena barrier.',
-    cameraSpec: '35mm · f/2.0 · 1/640s · ISO 1600',
   },
   {
     id: 'robo-race-timber-climb',
-    frame: '02',
     category: 'robo-race',
-    categoryLabel: 'Robo Race',
-    title: 'Full-Throttle Timber Ramp Ascent',
-    edition: 'ROBOMANIA 2K26',
-    location: 'Obstacle Track Bay',
-    aspect: 'standard',
-    bentoSpan: 'md:col-span-5',
+    alt: 'ROBOMANIA Robo Race Track Moment',
     accent: '#55FF55',
     image: ASSETS.galleryRoboRace,
-    caption:
-      'A custom 4WD crawler clears the gravel chicane and attacks the steep timber bridge under razor-sharp manual transmitter control.',
-    cameraSpec: '28mm · f/2.8 · 1/800s · ISO 1000',
   },
   {
     id: 'line-follower-precision',
-    frame: '03',
     category: 'line-follower',
-    categoryLabel: 'Line Follower',
-    title: 'Millisecond PID Run on the Hairpin Curve',
-    edition: 'ROBOMANIA 2K26',
-    location: 'Autonomous Circuit Hall',
-    aspect: 'standard',
-    bentoSpan: 'md:col-span-5',
+    alt: 'ROBOMANIA Line Follower Circuit Moment',
     accent: '#55FFFF',
     image: ASSETS.galleryLineFollower,
-    caption:
-      'Infrared array LEDs trace the white track geometry at peak speed while student engineers log split times beside the arena mat.',
-    cameraSpec: '50mm · f/1.8 · 1/500s · ISO 1250',
   },
   {
     id: 'innovation-midnight-pit',
-    frame: '04',
     category: 'innovation',
-    categoryLabel: 'Innovation Pit',
-    title: 'Late-Night Soldering & Firmware Sprint',
-    edition: 'ROBOMANIA 2K26',
-    location: 'Robostreaks Workshop',
-    aspect: 'wide',
-    bentoSpan: 'md:col-span-7',
+    alt: 'ROBOMANIA Innovation Pit Workshop Moment',
     accent: '#FFD166',
     image: ASSETS.galleryPitCrew,
-    caption:
-      'Squads fine-tune inverse kinematics, re-solder motor drivers, and test articulated robotic arms under warm desk lamps before inspection.',
-    cameraSpec: '35mm · f/2.2 · 1/160s · ISO 2000',
   },
   {
     id: 'championship-confetti-stage',
-    frame: '05',
     category: 'campus',
-    categoryLabel: 'Campus & Stage',
-    title: 'Championship Cup & Golden Confetti',
-    edition: 'ROBOMANIA 2K26',
-    location: 'PMEC Auditorium Stage',
-    aspect: 'standard',
-    bentoSpan: 'md:col-span-6',
+    alt: 'ROBOMANIA Championship Trophy Celebration',
     accent: '#F5B041',
     image: ASSETS.galleryTrophyCelebration,
-    caption:
-      'Finalists hoist the ROBOMANIA championship trophy alongside their battle-scarred tracked bot as confetti rains across the auditorium stage.',
-    cameraSpec: '35mm · f/2.0 · 1/320s · ISO 1600',
   },
   {
     id: 'golden-hour-exhibition-hall',
-    frame: '06',
     category: 'campus',
-    categoryLabel: 'Campus & Stage',
-    title: 'Golden Hour Across the Robotics Floor',
-    edition: 'ROBOMANIA 2K26',
-    location: 'Exhibition Pavilion',
-    aspect: 'standard',
-    bentoSpan: 'md:col-span-6',
+    alt: 'ROBOMANIA Exhibition Hall Showcase',
     accent: '#C77DFF',
     image: ASSETS.galleryCampusArena,
-    caption:
-      'Sunlight floods the exhibition hall as dozens of college squads demonstrate autonomous rovers, drone cages, and custom hardware builds.',
-    cameraSpec: '24mm · f/4.0 · 1/250s · ISO 640',
   },
 ];
 
@@ -221,14 +158,14 @@ const GALLERY_CSS = `
   box-shadow: inset 3px 3px 0 #f6bd58, inset -3px -3px 0 #7a4408, 0 0 0 3px #ffe07d;
 }
 .gl-mc-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 44px; padding: 10px 16px; white-space: nowrap;
-  font-family: 'Press Start 2P', monospace; font-size: 10px; text-transform: uppercase; line-height: 1.35; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 8px 14px; white-space: nowrap;
+  font-family: 'Press Start 2P', monospace; font-size: 9px; text-transform: uppercase; line-height: 1.35; cursor: pointer;
   border-radius: 0;
 }
 @media (max-width: 480px) {
   .gl-tab { font-size: 8.5px; padding: 8px 10px; }
-  .gl-mc-btn { font-size: 9px; padding: 10px 12px; }
+  .gl-mc-btn { font-size: 8px; padding: 8px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gl-embers span { animation: none; opacity: 0; }
@@ -298,8 +235,6 @@ export default function Gallery() {
       ? GALLERY_MOMENTS.length
       : GALLERY_MOMENTS.filter((m) => m.category === cat).length;
 
-  const isFilteredGrid = activeCategory !== 'all';
-
   return (
     <MotionConfig reducedMotion="user">
       <div className="gl-page relative flex min-h-screen flex-col overflow-x-clip text-white">
@@ -332,23 +267,17 @@ export default function Gallery() {
           className="relative z-[5] mx-auto w-full max-w-6xl flex-1 px-4 pb-24 sm:px-6 lg:px-8"
           style={{ paddingTop: 'clamp(96px, 13vh, 138px)' }}
         >
-          {/* Editorial Header */}
+          {/* Page Header */}
           <header className="mb-10 text-center sm:mb-12">
-            <p className="font-['Press_Start_2P',monospace] text-[10px] tracking-[0.14em] text-[#FFD166] [text-shadow:2px_2px_0_#000]">
-              ROBOSTREAKS ARCHIVE · PMEC BERHAMPUR
-            </p>
-            <h1 className="gl-title m-0 mx-auto mt-3 max-w-4xl [text-wrap:balance]">
-              ROBOMANIA MOMENTS
+            <h1 className="gl-title m-0 mx-auto max-w-4xl [text-wrap:balance]">
+              ROBOMANIA GALLERY
             </h1>
-            <p className="mx-auto mt-4 max-w-2xl text-xl leading-snug text-[#f3e6d3] [text-shadow:2px_2px_0_#000] sm:text-2xl">
-              Arena collisions, midnight firmware fixes, and stage victories captured across the ROBOMANIA robotics floor.
-            </p>
 
-            {/* Interactive Category Filter Toolbar */}
+            {/* Category Filter Toolbar */}
             <div
               className="mt-7 flex flex-wrap items-center justify-center gap-2.5"
               role="toolbar"
-              aria-label="Filter gallery moments by event category"
+              aria-label="Filter gallery photos by category"
             >
               {CATEGORY_TABS.map((tab) => {
                 const count = categoryCount(tab.id);
@@ -371,47 +300,42 @@ export default function Gallery() {
             </div>
           </header>
 
-          {/* Media-First Bento Gallery Grid */}
-          <section aria-label="ROBOMANIA Moments Photo Gallery" className="mb-14">
+          {/* Pure Image-Only Grid */}
+          <section aria-label="ROBOMANIA Photo Gallery" className="mb-14">
             <div
               className={
-                isFilteredGrid
-                  ? visibleMoments.length === 1
-                    ? 'mx-auto grid max-w-3xl grid-cols-1 gap-6 lg:gap-8'
-                    : 'grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8'
-                  : 'grid grid-cols-1 gap-6 md:grid-cols-12 lg:gap-7'
+                visibleMoments.length === 1
+                  ? 'mx-auto grid max-w-3xl grid-cols-1 gap-6'
+                  : visibleMoments.length === 2
+                    ? 'mx-auto grid max-w-5xl grid-cols-1 gap-6 sm:grid-cols-2'
+                    : 'grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3'
               }
             >
               {visibleMoments.map((moment, idx) => {
                 const imgBroken = Boolean(failedImages[moment.id]);
-                const spanClass = isFilteredGrid ? '' : moment.bentoSpan;
-                const ratioClass =
-                  !isFilteredGrid && moment.aspect === 'wide'
-                    ? 'aspect-[16/10] sm:aspect-[16/9]'
-                    : 'aspect-[4/3]';
 
                 return (
                   <motion.article
                     key={moment.id}
                     layout
-                    initial={{ opacity: 0, y: 20 }}
+                    initial={{ opacity: 0, y: 18 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.38, delay: 0.04 * idx, ease: EASE }}
-                    className={`gl-card group relative flex min-w-0 flex-col justify-between p-4 sm:p-5 ${spanClass}`}
+                    transition={{ duration: 0.35, delay: 0.04 * idx, ease: EASE }}
+                    className="gl-card group relative overflow-hidden p-2.5 sm:p-3"
                   >
                     <div className="gl-card-bar" style={{ background: moment.accent }} />
 
                     <button
                       type="button"
                       onClick={() => setSelectedId(moment.id)}
-                      aria-label={`Open full view of ${moment.title}`}
-                      className="gl-photo-frame relative block w-full cursor-pointer overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFD166]"
+                      aria-label={`Open full image: ${moment.alt}`}
+                      className="gl-photo-frame relative block w-full cursor-pointer overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFD166]"
                     >
-                      <div className={`relative w-full overflow-hidden bg-[#14100d] ${ratioClass}`}>
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#14100d]">
                         {!imgBroken ? (
                           <img
                             src={moment.image}
-                            alt={`${moment.title} — ${moment.categoryLabel} at ${moment.location}`}
+                            alt={moment.alt}
                             loading={idx < 3 ? 'eager' : 'lazy'}
                             decoding="async"
                             referrerPolicy="no-referrer"
@@ -423,91 +347,20 @@ export default function Gallery() {
                             className="h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                           />
                         ) : (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#2a1d14] to-[#120d0a] p-6 text-center">
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#2a1d14] to-[#120d0a] p-6">
                             <Camera className="h-9 w-9" style={{ color: moment.accent }} aria-hidden="true" />
-                            <span className="font-['Press_Start_2P',monospace] text-xs leading-relaxed text-[#fff5e4]">
-                              {moment.title}
-                            </span>
                           </div>
                         )}
-
-                        {/* Scrim for high-contrast expand affordance */}
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
-                        />
-                        <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 border-2 border-black bg-[#1b1511]/90 px-2.5 py-1.5 font-['Press_Start_2P',monospace] text-[9px] text-[#fff6e5] shadow-[2px_2px_0_#000] transition-colors group-hover:border-[#FFD166] group-hover:text-[#FFD166]">
-                          <Expand className="h-3 w-3" aria-hidden="true" />
-                          <span>View</span>
-                        </span>
                       </div>
                     </button>
-
-                    {/* Clean Unboxed Editorial Metadata & Caption */}
-                    <div className="mt-4 flex flex-1 flex-col justify-between">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2 font-['Press_Start_2P',monospace] text-[9px] leading-relaxed tracking-wide">
-                          <span className="tabular-nums" style={{ color: moment.accent }}>
-                            {moment.frame}
-                          </span>
-                          <span className="text-[#8a7564]" aria-hidden="true">
-                            ·
-                          </span>
-                          <span className="text-[#f5dec0]">{moment.categoryLabel}</span>
-                          <span className="text-[#8a7564]" aria-hidden="true">
-                            ·
-                          </span>
-                          <span className="text-[#bca895]">{moment.location}</span>
-                        </div>
-
-                        <h2 className="mt-2 font-['Press_Start_2P',monospace] text-sm leading-relaxed text-white [text-shadow:2px_2px_0_#000] sm:text-base">
-                          {moment.title}
-                        </h2>
-                        <p className="mt-2 text-lg leading-snug text-[#ded0c1] sm:text-xl">
-                          {moment.caption}
-                        </p>
-                      </div>
-
-                      <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-base text-[#b7a38f]">
-                        <span className="tabular-nums">{moment.edition}</span>
-                        <span className="truncate font-mono text-xs text-[#9c8876]">{moment.cameraSpec}</span>
-                      </div>
-                    </div>
                   </motion.article>
                 );
               })}
             </div>
           </section>
-
-          {/* Next Edition Invitation Banner */}
-          <section aria-label="Join ROBOMANIA 2K27" className="mb-8">
-            <div className="gl-card relative flex flex-col items-start justify-between gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
-              <div className="gl-card-bar" style={{ background: '#55FF55' }} />
-              <div className="max-w-2xl">
-                <p className="font-['Press_Start_2P',monospace] text-[10px] tracking-wider text-[#55FF55]">
-                  BE IN THE NEXT FRAME
-                </p>
-                <h2 className="mt-2 font-['Press_Start_2P',monospace] text-base leading-relaxed text-white [text-shadow:2px_2px_0_#000] sm:text-xl">
-                  Bring Your Bot to ROBOMANIA 2K27
-                </h2>
-                <p className="mt-2 text-xl leading-snug text-[#e2d4c4]">
-                  Register your squad for Robo Race, Line Follower, Robo Sumo, or The Innovation Challenge at PMEC Berhampur.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
-                <Link to="/register" className="ww-btn ww-btn-green gl-mc-btn">
-                  <span>Register Squad</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-                <Link to="/events" className="ww-btn ww-btn-gold gl-mc-btn">
-                  <span>Explore Events</span>
-                </Link>
-              </div>
-            </div>
-          </section>
         </main>
 
-        {/* Fullscreen Lightbox Modal Portal */}
+        {/* Image-Only Fullscreen Lightbox Modal Portal */}
         {typeof document !== 'undefined' &&
           createPortal(
             <div className="gl-lightbox-portal text-white">
@@ -526,7 +379,7 @@ export default function Gallery() {
                     <motion.div
                       role="dialog"
                       aria-modal="true"
-                      aria-labelledby="lightbox-moment-title"
+                      aria-label={activeMoment.alt}
                       className="gl-card relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden"
                       initial={{ opacity: 0, scale: 0.96, y: 12 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -536,81 +389,46 @@ export default function Gallery() {
                     >
                       <div className="gl-card-bar" style={{ background: activeMoment.accent }} />
 
-                      {/* Lightbox Top Bar */}
-                      <div className="flex shrink-0 items-center justify-between gap-4 border-b-2 border-black/60 px-4 pb-3.5 pt-5 sm:px-6">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 font-['Press_Start_2P',monospace] text-[9px]">
-                            <span className="tabular-nums" style={{ color: activeMoment.accent }}>
-                              {String(activeIndex + 1).padStart(2, '0')} /{' '}
-                              {String(visibleMoments.length).padStart(2, '0')}
-                            </span>
-                            <span className="text-[#8a7564]" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="text-[#f5dec0]">{activeMoment.categoryLabel}</span>
-                            <span className="text-[#8a7564]" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="text-[#bca895]">{activeMoment.location}</span>
-                          </div>
-                          <h2
-                            id="lightbox-moment-title"
-                            className="mt-1.5 truncate font-['Press_Start_2P',monospace] text-xs text-white [text-shadow:2px_2px_0_#000] sm:text-base"
-                          >
-                            {activeMoment.title}
-                          </h2>
-                        </div>
-                        <button
-                          ref={closeBtnRef}
-                          type="button"
-                          onClick={() => setSelectedId(null)}
-                          aria-label="Close photo lightbox"
-                          className="ww-btn ww-btn-red ww-btn-compact grid h-10 w-10 shrink-0 place-items-center p-0"
-                        >
-                          <X className="h-5 w-5" aria-hidden="true" />
-                        </button>
-                      </div>
+                      <button
+                        ref={closeBtnRef}
+                        type="button"
+                        onClick={() => setSelectedId(null)}
+                        aria-label="Close photo lightbox"
+                        className="ww-btn ww-btn-red ww-btn-compact absolute right-3 top-4 z-10 grid h-10 w-10 place-items-center p-0 sm:right-4"
+                      >
+                        <X className="h-5 w-5" aria-hidden="true" />
+                      </button>
 
                       {/* Lightbox Image Stage */}
-                      <div className="relative flex min-h-0 flex-1 items-center justify-center bg-[#0d0a08] p-3 sm:p-5">
+                      <div className="relative flex min-h-0 flex-1 items-center justify-center bg-[#0d0a08] p-4 pt-14 sm:p-6 sm:pt-14">
                         {!failedImages[activeMoment.id] ? (
                           <img
                             key={activeMoment.id}
                             src={activeMoment.image}
-                            alt={`${activeMoment.title} — ${activeMoment.location}`}
+                            alt={activeMoment.alt}
                             referrerPolicy="no-referrer"
                             onError={(e) =>
                               handleImgErrorRetry(e, 3, () =>
                                 setFailedImages((prev) => ({ ...prev, [activeMoment.id]: true }))
                               )
                             }
-                            className="max-h-[58dvh] w-auto max-w-full border-3 border-black object-contain shadow-[0_10px_28px_rgba(0,0,0,0.7)]"
+                            className="max-h-[70dvh] w-auto max-w-full border-3 border-black object-contain shadow-[0_10px_28px_rgba(0,0,0,0.7)]"
                           />
                         ) : (
-                          <div className="flex h-64 w-full max-w-xl flex-col items-center justify-center gap-3 border-3 border-black bg-[#1c1510] p-6 text-center">
+                          <div className="flex h-64 w-full max-w-xl items-center justify-center border-3 border-black bg-[#1c1510] p-6">
                             <Camera className="h-10 w-10" style={{ color: activeMoment.accent }} aria-hidden="true" />
-                            <p className="font-['Press_Start_2P',monospace] text-xs text-white">
-                              {activeMoment.title}
-                            </p>
                           </div>
                         )}
                       </div>
 
-                      {/* Lightbox Caption & Prev/Next Controls */}
-                      <div className="flex shrink-0 flex-col justify-between gap-4 border-t-2 border-black/60 bg-[#1a1512] px-4 py-4 sm:flex-row sm:items-center sm:px-6">
-                        <div className="min-w-0 max-w-2xl">
-                          <p className="text-lg leading-snug text-[#f2e7d8] sm:text-xl">{activeMoment.caption}</p>
-                          <p className="mt-1 font-mono text-xs text-[#a99684]">
-                            {activeMoment.edition} · {activeMoment.cameraSpec}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2.5">
+                      {/* Prev/Next Controls */}
+                      {visibleMoments.length > 1 && (
+                        <div className="flex shrink-0 items-center justify-between border-t-2 border-black/60 bg-[#1a1512] px-4 py-3 sm:px-6">
                           <button
                             type="button"
                             onClick={showPrev}
-                            disabled={visibleMoments.length <= 1}
                             aria-label="Previous photo"
-                            className="ww-btn ww-btn-wood gl-mc-btn disabled:opacity-45"
+                            className="ww-btn ww-btn-wood gl-mc-btn"
                           >
                             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                             <span>Prev</span>
@@ -618,15 +436,14 @@ export default function Gallery() {
                           <button
                             type="button"
                             onClick={showNext}
-                            disabled={visibleMoments.length <= 1}
                             aria-label="Next photo"
-                            className="ww-btn ww-btn-green gl-mc-btn disabled:opacity-45"
+                            className="ww-btn ww-btn-green gl-mc-btn"
                           >
                             <span>Next</span>
                             <ChevronRight className="h-4 w-4" aria-hidden="true" />
                           </button>
                         </div>
-                      </div>
+                      )}
                     </motion.div>
                   </motion.div>
                 )}

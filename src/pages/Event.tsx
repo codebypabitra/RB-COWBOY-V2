@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, MotionConfig } from 'motion/react';
-import { ArrowRight, MapPin, Phone, ShieldCheck } from 'lucide-react';
+import { ArrowRight, MapPin, Phone } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { ASSETS } from '../lib/assets';
@@ -29,79 +29,6 @@ const PARTICLES = Array.from({ length: 24 }, (_, idx) => ({
   sway: ((idx % 5) - 2) * 16,
   color: PARTICLE_COLORS[idx % PARTICLE_COLORS.length],
 }));
-
-const ARENA_SPECS = [
-  {
-    number: '01',
-    title: 'Bot Size & Weight Scrutiny',
-    format: 'SIZE CHECK',
-    desc: 'Every Robo Race, Line Follower, and Robo Sumo bot must pass the PMEC dimensional gauge and calibrated digital scale before qualifying.',
-    specs: ['30x30 cm Race Box', '5 kg Max Weight', 'Ground Clearance Check'],
-  },
-  {
-    number: '02',
-    title: 'Battery & Kill-Switch Gate',
-    format: '24V DC MAX',
-    desc: 'All onboard battery packs are capped at 24V DC with shrink-wrapped terminals and an external master cut-off switch for instant safety shutdown.',
-    specs: ['24V DC Limit', 'Insulated LiPo Pack', 'Kill-Switch Verified'],
-  },
-  {
-    number: '03',
-    title: 'Track & Pit Operations',
-    format: 'PIT ACCESS',
-    desc: '230V AC pit sockets, soldering access, and calibration dry-run slots are allotted by verified Team ID inside PMEC Berhampur arenas.',
-    specs: ['25-30 mm IR Line', '230V Pit Power', 'Team ID Verification'],
-  },
-];
-
-const SAFETY_RULES = [
-  {
-    severity: 'CRITICAL',
-    rule: 'Battery Protection & Cut-Off',
-    desc: 'No exposed battery cells or uninsulated terminals. A visible master switch must shut down drive motors within 2 seconds.',
-  },
-  {
-    severity: 'SAFETY',
-    rule: 'No Flames, Liquids or RF Jamming',
-    desc: 'Heat guns, corrosive sprays, untethered projectiles, floor-damaging adhesives, and RF signal jammers are strictly banned.',
-  },
-  {
-    severity: 'FAIR PLAY',
-    rule: 'Original Build & Codebase',
-    desc: 'Pre-built commercial toy cars or copied innovation builds will be disqualified during technical scrutiny.',
-  },
-  {
-    severity: 'CONDUCT',
-    rule: 'Marshal & Jury Decisions',
-    desc: 'Track marshals enforce boundary resets, bout timers, and fair-play timeouts across all four arenas.',
-  },
-];
-
-const JUDGING_RUBRIC = [
-  { label: 'Arena completion time, pushout wins & live demo performance', percentage: '35%' },
-  { label: 'Mechanical engineering, chassis stability & traction / build quality', percentage: '20%' },
-  { label: 'Control logic, PID calibration, embedded software & architecture', percentage: '20%' },
-  { label: 'Originality, problem impact & real-world feasibility', percentage: '15%' },
-  { label: 'Wiring safety, 24V compliance & jury Q&A presentation', percentage: '10%' },
-];
-
-const READINESS_CHECKLIST = [
-  {
-    id: 'bot' as const,
-    title: 'Bot Hardware, Spare Parts & Safety Check',
-    desc: 'Verify bot dimensions, charged spare batteries, backup sensors/wheels, and external power cut-off before PMEC check-in.',
-  },
-  {
-    id: 'code' as const,
-    title: 'Firmware, Calibration & Presentation Deck',
-    desc: 'Keep your PID sketches, transmitter bindings, circuit schematic, and optional Innovation deck backed up on your Team Dashboard.',
-  },
-  {
-    id: 'team' as const,
-    title: 'Squad IDs & Arena Verification Tag',
-    desc: 'Carry valid college ID cards for all 2-5 teammates and complete Team Dashboard verification to collect your pit pass.',
-  },
-];
 
 const EVENTS_CSS = `
 .ev-page,
@@ -189,8 +116,6 @@ const EVENTS_CSS = `
 .ev-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ev-checklist li { position: relative; padding-left: 20px; line-height: 1.25; }
 .ev-checklist li::before { content: '▶'; position: absolute; left: 0; top: 1px; color: var(--accent, #55FFFF); font-size: 0.78rem; }
-.ev-xp { height: 12px; background: #0b0b0d; border: 2px solid #000; box-shadow: inset 2px 2px 0 #000; }
-.ev-xp-fill { height: 100%; background: linear-gradient(90deg, #00aaaa, #55ffff); }
 .ev-modal-scroll {
   scrollbar-width: thin;
   scrollbar-color: #55FFFF #11131a;
@@ -203,23 +128,16 @@ const EVENTS_CSS = `
 .ev-modal-scroll::-webkit-scrollbar-thumb { background: #55FFFF; border: 2px solid #000; }
 @media (max-width: 480px) {
   .ev-tab { font-size: 0.62rem; padding: 8px 10px; }
-  .ev-mc-btn { font-size: 0.66rem; padding: 10px 12px; }
+  .ev-mc-btn { font-size: 9px; padding: 10px 8px; gap: 5px; }
 }
 `;
 
-export default function ProblemStatement() {
+export default function Event() {
   const [selectedFilter, setSelectedFilter] = useState<'all' | RobomaniaEvent['id']>('all');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-  const [checks, setChecks] = useState<{ bot: boolean; code: boolean; team: boolean }>({
-    bot: false,
-    code: false,
-    team: false,
-  });
 
   const visibleEvents =
     selectedFilter === 'all' ? ROBOMANIA_EVENTS : ROBOMANIA_EVENTS.filter((ev) => ev.id === selectedFilter);
-
-  const maxRubricPct = Math.max(...JUDGING_RUBRIC.map((r) => parseInt(r.percentage, 10)));
 
   return (
     <MotionConfig reducedMotion="user">
@@ -287,13 +205,6 @@ export default function ProblemStatement() {
                   {ev.title}
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={() => document.getElementById('arena-specs')?.scrollIntoView({ behavior: 'smooth' })}
-                className="ev-tab border-[#FFAA00]/60 text-[#FFAA00]"
-              >
-                Specs &amp; Safety
-              </button>
             </div>
           </header>
 
@@ -353,14 +264,6 @@ export default function ProblemStatement() {
                               </span>
                             </div>
                           )}
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/65 to-transparent"
-                          />
-                          <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 border-2 border-black bg-[#21150d]/90 px-2.5 py-1.5 font-['Press_Start_2P',monospace] text-[9px] text-white shadow-[2px_2px_0_#000] transition-colors group-hover:border-[#f6bd58] group-hover:text-[#f6bd58]">
-                            <span>Full Details</span>
-                            <ArrowRight className="h-3 w-3" />
-                          </span>
                         </div>
                       </Link>
 
@@ -445,19 +348,19 @@ export default function ProblemStatement() {
                     </div>
 
                     {/* Action Row */}
-                    <div className="mt-5 flex flex-wrap items-center gap-3 pt-1">
+                    <div className="mt-5 grid grid-cols-2 items-center gap-2.5 pt-1 sm:gap-3">
                       <Link
                         to={`/register/${ev.slug}`}
-                        className="ww-btn ww-btn-green ev-mc-btn flex-1"
+                        className="ww-btn ww-btn-green ev-mc-btn w-full min-w-0"
                       >
                         <span>Register</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                       </Link>
                       <Link
                         to={`/events/${ev.slug}`}
-                        className="ww-btn ww-btn-wood ev-mc-btn"
+                        className="ww-btn ww-btn-wood ev-mc-btn w-full min-w-0"
                       >
-                        <span>Event Details</span>
+                        <span>Rulebook</span>
                       </Link>
                     </div>
                   </motion.article>
@@ -466,189 +369,6 @@ export default function ProblemStatement() {
             </div>
           </section>
 
-          {/* Arena Specs & Mandatory Scrutiny */}
-          <section id="arena-specs" className="mb-12 scroll-mt-28">
-            <motion.article
-              className="ev-card relative p-6 sm:p-8"
-              variants={CARD_VARIANTS}
-              initial="hidden"
-              whileInView="show"
-              viewport={{ once: true, amount: 0.15 }}
-            >
-              <div className="ev-card-bar" style={{ background: GOLD }} />
-              <div className="flex flex-col justify-between gap-3 border-b-2 border-black/50 pb-4 sm:flex-row sm:items-end">
-                <div>
-                  <span className="block font-['Press_Start_2P',monospace] text-[10px] tracking-wider text-[#FFAA00]">
-                    Pre-Match Standards
-                  </span>
-                  <h2 className="mt-2 font-['Press_Start_2P',monospace] text-lg text-white [text-shadow:2px_2px_0_#000] sm:text-2xl">
-                    Arena Specs &amp; Bot Scrutiny
-                  </h2>
-                </div>
-                <span className="font-['Press_Start_2P',monospace] text-[10px] text-[#55FF55]">
-                  PMEC Robotics Verification
-                </span>
-              </div>
-
-              <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-                {ARENA_SPECS.map((spec) => (
-                  <div key={spec.number} className="ev-inner-panel flex flex-col justify-between p-4">
-                    <div>
-                      <div className="mb-2 flex items-center justify-between gap-2 font-['Press_Start_2P',monospace] text-[10px]">
-                        <span className="text-[#FFAA00]">{spec.number}</span>
-                        <span className="text-[#55FFFF]">{spec.format}</span>
-                      </div>
-                      <h3 className="font-['Press_Start_2P',monospace] text-xs leading-relaxed text-white">
-                        {spec.title}
-                      </h3>
-                      <p className="mt-2 text-lg leading-snug text-[#d4dde7]">{spec.desc}</p>
-                    </div>
-                    <p className="mt-4 border-t border-white/10 pt-2.5 text-base text-[#ffd27d]">
-                      {spec.specs.join(' · ')}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Mandatory Safety Directives */}
-              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {SAFETY_RULES.map((item, idx) => (
-                  <div key={item.rule} className="ev-inner-panel p-4">
-                    <div className="mb-2 flex items-center justify-between gap-2 font-['Press_Start_2P',monospace] text-[9px]">
-                      <span className="text-[#FF5555]">{item.severity}</span>
-                      <span className="text-[#FFAAAA]">Rule 0{idx + 1}</span>
-                    </div>
-                    <h4 className="font-['Press_Start_2P',monospace] text-xs leading-relaxed text-white">
-                      {item.rule}
-                    </h4>
-                    <p className="mt-1.5 text-lg leading-snug text-[#dfd5d5]">{item.desc}</p>
-                  </div>
-                ))}
-              </div>
-            </motion.article>
-          </section>
-
-          {/* Judging Criteria & Readiness Checklist */}
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-            {/* Judging Weightage */}
-            <motion.article
-              className="ev-card relative p-6 sm:p-8"
-              variants={CARD_VARIANTS}
-              initial="hidden"
-              whileInView="show"
-              viewport={{ once: true, amount: 0.15 }}
-            >
-              <div className="ev-card-bar" style={{ background: CYAN }} />
-              <div className="flex items-center justify-between gap-3 border-b-2 border-black/50 pb-4">
-                <div>
-                  <span className="block font-['Press_Start_2P',monospace] text-[10px] text-[#55FFFF]">
-                    Scoring Weightage
-                  </span>
-                  <h2 className="mt-2 font-['Press_Start_2P',monospace] text-lg text-white [text-shadow:2px_2px_0_#000] sm:text-xl">
-                    Judging Criteria
-                  </h2>
-                </div>
-                <span className="font-['Press_Start_2P',monospace] text-[10px] text-[#55FFFF]">100%</span>
-              </div>
-
-              <div className="mt-5 space-y-4">
-                {JUDGING_RUBRIC.map((row, idx) => {
-                  const pct = parseInt(row.percentage, 10);
-                  return (
-                    <div key={row.label} className="ev-inner-panel p-3.5">
-                      <div className="flex items-start justify-between gap-3 text-lg text-[#e8eef5]">
-                        <span>
-                          <span className="mr-2 font-['Press_Start_2P',monospace] text-[10px] text-[#55FFFF]">
-                            0{idx + 1}
-                          </span>
-                          {row.label}
-                        </span>
-                        <strong className="shrink-0 font-['Press_Start_2P',monospace] text-xs tabular-nums text-[#55FFFF]">
-                          {row.percentage}
-                        </strong>
-                      </div>
-                      <div className="ev-xp mt-2">
-                        <div className="ev-xp-fill" style={{ width: `${(pct / maxRubricPct) * 100}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </motion.article>
-
-            {/* Interactive Readiness Checklist */}
-            <motion.article
-              className="ev-card relative p-6 sm:p-8"
-              variants={CARD_VARIANTS}
-              initial="hidden"
-              whileInView="show"
-              viewport={{ once: true, amount: 0.15 }}
-            >
-              <div className="ev-card-bar" style={{ background: GREEN }} />
-              <div className="flex items-center justify-between gap-3 border-b-2 border-black/50 pb-4">
-                <div>
-                  <span className="block font-['Press_Start_2P',monospace] text-[10px] text-[#55FF55]">
-                    Pre-Event Verification
-                  </span>
-                  <h2 className="mt-2 font-['Press_Start_2P',monospace] text-lg text-white [text-shadow:2px_2px_0_#000] sm:text-xl">
-                    Squad Checklist
-                  </h2>
-                </div>
-                <ShieldCheck className="h-6 w-6 text-[#55FF55]" aria-hidden="true" />
-              </div>
-
-              <div className="mt-5 space-y-3.5">
-                {READINESS_CHECKLIST.map((item) => {
-                  const done = checks[item.id];
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setChecks((prev) => ({ ...prev, [item.id]: !prev[item.id] }))}
-                      aria-pressed={done}
-                      className={`block w-full cursor-pointer border-2 p-4 text-left transition-colors ${
-                        done
-                          ? 'border-[#d99326] bg-[#3a2612]'
-                          : 'border-black bg-[#1a1009]/70 hover:border-[#d99326]/60'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3.5">
-                        <span
-                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 font-['Press_Start_2P',monospace] text-[10px] ${
-                            done
-                              ? 'border-[#d99326] bg-[#d99326] text-black'
-                              : 'border-white/40 bg-[#160e08]/80 text-transparent'
-                          }`}
-                        >
-                          ✔
-                        </span>
-                        <div className="min-w-0">
-                          <h3
-                            className={`font-['Press_Start_2P',monospace] text-xs leading-relaxed ${
-                              done ? 'text-[#f6bd58]' : 'text-white'
-                            }`}
-                          >
-                            {item.title}
-                          </h3>
-                          <p className="mt-1 text-lg leading-snug text-[#cfd8d2]">{item.desc}</p>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t-2 border-black/50 pt-5">
-                <p className="text-lg text-[#d4dde7]">
-                  Ready to enter one or more arenas with your squad?
-                </p>
-                <Link to="/register" className="ww-btn ww-btn-green ev-mc-btn">
-                  <span>Register Your Team</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </motion.article>
-          </div>
         </main>
 
         <Footer />

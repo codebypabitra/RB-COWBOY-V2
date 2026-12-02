@@ -264,13 +264,21 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
   );
 }
 
-function PixelButtonLink({ href, children }: { href: string; children: React.ReactNode }) {
+function PixelButtonLink({
+  href,
+  children,
+  className = '',
+}: {
+  href: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`ww-btn ww-btn-green ww-btn-compact self-start px-3.5 py-2 text-[11px] leading-snug tracking-[0.07em] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${FOCUS_RING}`}
+      className={`ww-btn ww-btn-green ww-btn-compact px-2.5 py-2 text-[9px] leading-snug tracking-[0.04em] whitespace-nowrap motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:px-3.5 sm:text-[11px] sm:tracking-[0.07em] ${FOCUS_RING} ${className}`}
     >
       {children}
     </a>
@@ -344,21 +352,23 @@ function FindUsSection() {
             </address>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <PixelButtonLink href={VENUE.mapsUrl}>OPEN MAPS</PixelButtonLink>
+          <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
+            <PixelButtonLink href={VENUE.mapsUrl} className="w-full justify-center sm:w-auto">
+              OPEN MAPS
+            </PixelButtonLink>
             <button
               type="button"
               onClick={handleCopyAddress}
-              className={`ww-btn ww-btn-wood ww-btn-compact px-3.5 py-2 text-[11px] leading-snug tracking-[0.07em] ${FOCUS_RING}`}
+              className={`ww-btn ww-btn-wood ww-btn-compact w-full justify-center whitespace-nowrap px-2 py-2 text-[9px] leading-snug tracking-[0.04em] sm:w-auto sm:px-3.5 sm:text-[11px] sm:tracking-[0.07em] ${FOCUS_RING}`}
             >
               {copiedAddr ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-[#c7f284]" aria-hidden="true" />
+                  <Check className="h-3 w-3 shrink-0 text-[#c7f284] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                   <span className="text-[#c7f284]">COPIED!</span>
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Copy className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                   <span>COPY ADDRESS</span>
                 </>
               )}
@@ -375,7 +385,7 @@ function ConnectSection() {
     <div className="flex flex-col gap-2.5 sm:gap-3">
       <SectionHeading>CONNECT WITH US</SectionHeading>
       <p className={`${BODY_FONT} max-w-xs text-[19px] leading-snug text-[#d4d8ce]`}>
-        Follow PMEC Robotics Club (Robostreaks) for live brackets, arena updates, and squad alerts.
+        Stay locked in with Robostreaks — PMEC&apos;s Official Robotics Club — for real-time arena showdowns, live brackets, and ROBOMANIA 2K27 drops.
       </p>
       <a
         href="mailto:robomania@pmec.ac.in"
@@ -451,7 +461,7 @@ export default function Footer() {
             <h2
               className={`${PX_FONT} text-base leading-[1.6] text-[#FFD966] [text-shadow:3px_3px_0_#5A3B1E] min-[400px]:text-xl sm:text-2xl md:text-3xl`}
             >
-              JOIN THE COMMUNITY
+              JOIN THE ROBOMANIA 2K26
             </h2>
             <p
               className={`${PX_FONT} max-w-xl text-[8px] leading-[1.9] text-white [text-shadow:2px_2px_0_#0C100D] sm:text-[10px]`}

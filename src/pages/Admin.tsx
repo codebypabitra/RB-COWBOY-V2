@@ -680,7 +680,7 @@ export default function Admin() {
         if (st === 'VERIFIED' || st === 'APPROVED') verified++;
         else if (st === 'REJECTED') rejected++;
         else pending++;
-        if (t.abstract_url || t.ppt_link) abstracts++;
+        if (ev.requiresAbstract && (t.abstract_url || t.ppt_link)) abstracts++;
       }
 
       return {
@@ -718,7 +718,7 @@ export default function Admin() {
       if (st === 'VERIFIED' || st === 'APPROVED') verifiedCount++;
       else if (st === 'REJECTED') rejectedCount++;
       else pendingCount++;
-      if (t.abstract_url || t.ppt_link) withPptCount++;
+      if (getEventBySlug(t.theme)?.requiresAbstract && (t.abstract_url || t.ppt_link)) withPptCount++;
       if (t.video_link) withVideoCount++;
       if (t.receipt_url) withReceiptCount++;
       if (t.college) colleges.add(String(t.college).trim().toLowerCase());
@@ -1408,7 +1408,7 @@ export default function Admin() {
                 const lead = players.find((p) => p.is_leader || p.role === 'lead') || players[0];
                 const receiptThumb = resolveImageUrl(team.receipt_url);
                 const matchedEv = getEventBySlug(team.theme);
-                const abstractLink = team.abstract_url || team.ppt_link;
+                const abstractLink = matchedEv?.requiresAbstract ? (team.abstract_url || team.ppt_link) : '';
 
                 return (
                   <McCard
@@ -1746,27 +1746,23 @@ export default function Admin() {
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <span className="mc-label">
-                        {getEventBySlug(selectedTeam.theme)?.requiresAbstract
-                          ? 'Uploaded Project Abstract'
-                          : 'Presentation PPT Link'}
-                      </span>
-                      {selectedTeam.abstract_url || selectedTeam.ppt_link ? (
-                        <a
-                          href={selectedTeam.abstract_url || selectedTeam.ppt_link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mc-btn sm blue block"
-                        >
-                          <FileText size={14} />
-                          <span>
-                            {getEventBySlug(selectedTeam.theme)?.requiresAbstract
-                              ? 'Open Uploaded Abstract ↗'
-                              : 'Open Presentation PPT ↗'}
-                          </span>
-                        </a>
+                      <span className="mc-label">Uploaded Project Abstract / PPT</span>
+                      {getEventBySlug(selectedTeam.theme)?.requiresAbstract ? (
+                        selectedTeam.abstract_url || selectedTeam.ppt_link ? (
+                          <a
+                            href={selectedTeam.abstract_url || selectedTeam.ppt_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mc-btn sm blue block"
+                          >
+                            <FileText size={14} />
+                            <span>Open Uploaded Abstract / PPT ↗</span>
+                          </a>
+                        ) : (
+                          <p className="mc-value text-gray-500">Not submitted</p>
+                        )
                       ) : (
-                        <p className="mc-value text-gray-500">Not submitted</p>
+                        <p className="mc-value text-gray-500">Not required for this event</p>
                       )}
                     </div>
 

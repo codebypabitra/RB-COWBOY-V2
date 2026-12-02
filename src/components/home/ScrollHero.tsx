@@ -1113,8 +1113,7 @@ export default function ScrollHero() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.12 }}
             >
-              <span className="text-[#55ff55]">ROBOSTREAKS</span>{' '}
-              <span className="text-[#ffffff]">PRESENTS</span>
+              <span className="text-[#55ff55]">ROBOSTREAKS PRESENTS</span>
             </motion.p>
             <motion.img
               src={ASSETS.heroLogo}

@@ -8,7 +8,7 @@ const Home = lazy(() => import('./pages/Home'));
 const Contact = lazy(() => import('./pages/Contact'));
 const Faq = lazy(() => import('./pages/Faq'));
 const Sponsors = lazy(() => import('./pages/Sponsors'));
-const ProblemStatement = lazy(() => import('./pages/ProblemStatement'));
+const Event = lazy(() => import('./pages/Event'));
 const EventDetail = lazy(() => import('./pages/EventDetail'));
 const Register = lazy(() => import('./pages/Register'));
 const Admin = lazy(() => import('./pages/Admin'));
@@ -29,7 +29,7 @@ export default function App() {
                 <Route path="/contact" element={<Contact />} />
                 <Route path="/faq" element={<Faq />} />
                 <Route path="/sponsors" element={<Sponsors />} />
-                <Route path="/events" element={<ProblemStatement />} />
+                <Route path="/events" element={<Event />} />
                 <Route path="/events/:eventSlug" element={<EventDetail />} />
                 <Route path="/gallery" element={<Gallery />} />
                 <Route path="/problem-statement" element={<Navigate to="/events" replace />} />

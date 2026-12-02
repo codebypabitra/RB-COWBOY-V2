@@ -228,7 +228,8 @@ function blobToBase64(blob: Blob): Promise<string> {
 export async function uploadImageToDrive(
   file: Blob,
   fileName = 'image.webp',
-  folderType: 'receipts' | 'avatars' = 'avatars'
+  folderType: 'receipts' | 'avatars' = 'avatars',
+  eventSlug?: string
 ): Promise<{ fileId: string; imageUrl: string; driveUrl: string; fileName: string }> {
   if (!file) throw new Error('No image file provided for upload');
   const processed = await convertImageToWebp(file);
@@ -253,13 +254,15 @@ export async function uploadImageToDrive(
     mimeType: actualMime,
     base64,
     folderType,
+    ...(eventSlug ? { eventSlug } : {}),
   });
 }
 
 export async function uploadDocumentToDrive(
   file: File,
   fileName?: string,
-  folderType: 'abstracts' | 'receipts' = 'abstracts'
+  folderType: 'abstracts' | 'receipts' = 'abstracts',
+  eventSlug?: string
 ): Promise<{ fileId: string; imageUrl: string; driveUrl: string; fileName: string }> {
   if (!file) throw new Error('No abstract file provided for upload');
   const safeName = (fileName || file.name || `abstract_${Date.now()}.pdf`).replace(
@@ -269,15 +272,31 @@ export async function uploadDocumentToDrive(
   const actualMime = file.type || 'application/pdf';
   const base64 = await blobToBase64(file);
 
-  return callGasApi<{
-    fileId: string;
-    imageUrl: string;
-    driveUrl: string;
-    fileName: string;
-  }>('uploadImage', {
+  const payload = {
     fileName: safeName,
     mimeType: actualMime,
     base64,
     folderType,
-  });
+    ...(eventSlug ? { eventSlug } : {}),
+  };
+
+  try {
+    return await callGasApi<{
+      fileId: string;
+      imageUrl: string;
+      driveUrl: string;
+      fileName: string;
+    }>(folderType === 'abstracts' ? 'uploadAbstract' : 'uploadImage', payload);
+  } catch (err) {
+    const msg = formatApiError(err, '');
+    if (folderType === 'abstracts' && /unknown action/i.test(msg)) {
+      return callGasApi<{
+        fileId: string;
+        imageUrl: string;
+        driveUrl: string;
+        fileName: string;
+      }>('uploadImage', payload);
+    }
+    throw err;
+  }
 }
