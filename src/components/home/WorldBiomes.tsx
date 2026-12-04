@@ -300,7 +300,7 @@ export default function WorldBiomes() {
   }, []);
 
   return (
-    <section className="relative min-h-screen w-full bg-transparent" style={{ marginTop: '-100vh' }}>
+    <section className="relative min-h-screen w-full bg-transparent">
       <div
         id="info"
         className="relative isolate [overflow-x:clip] bg-[#050a1c] text-2xl text-[#f3f3f3] [font-family:'VT323','Courier_New',monospace]"

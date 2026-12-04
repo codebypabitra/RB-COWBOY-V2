@@ -1,6 +1,6 @@
 import type React from 'react';
 import { ASSETS, WORLD_ASSET_MAP } from './assets';
-import { HERO_FRAMES } from './frames';
+import { HERO_BG_IMAGE } from './frames';
 
 const IMAGE_CACHE = new Map<string, HTMLImageElement>();
 const IN_FLIGHT = new Map<string, Promise<HTMLImageElement | null>>();
@@ -147,20 +147,16 @@ export async function preloadAssetPool(
 export function getCriticalImageUrls(): string[] {
   const coreAssets = Object.values(ASSETS).filter(isImageAssetUrl);
   const worldAssets = Object.values(WORLD_ASSET_MAP).filter(isImageAssetUrl);
-  const heroLeadFrames = HERO_FRAMES.slice(0, 28);
-  const heroKeyframes = HERO_FRAMES.filter((_, idx) => idx >= 28 && idx % 10 === 0);
 
-  return uniqueUrls([...coreAssets, ...worldAssets, ...heroLeadFrames, ...heroKeyframes]);
+  return uniqueUrls([HERO_BG_IMAGE, ...coreAssets, ...worldAssets]);
 }
 
 export function getAllBackgroundUrls(): string[] {
-  const criticalSet = new Set(getCriticalImageUrls());
-  const remainingHeroFrames = HERO_FRAMES.filter((u) => !criticalSet.has(u));
-  const coreAndWorld = uniqueUrls([
+  return uniqueUrls([
+    HERO_BG_IMAGE,
     ...Object.values(ASSETS).filter(isImageAssetUrl),
     ...Object.values(WORLD_ASSET_MAP).filter(isImageAssetUrl),
   ]);
-  return uniqueUrls([...remainingHeroFrames, ...coreAndWorld]);
 }
 
 async function warmMediaUrl(url: string): Promise<void> {
